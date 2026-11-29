@@ -28,7 +28,7 @@ def occupancy(engine, session_id: int, *, conn: Connection | None = None) -> tup
 
 def _detail(conn: Connection, session_id: int) -> dict:
     row = conn.execute(
-        select(sessions, groups.c.name.label("group_name"), groups.c.level, groups.c.modality)
+        select(sessions, groups.c.name.label("group_name"))
         .join(groups, groups.c.id == sessions.c.group_id)
         .where(sessions.c.id == session_id)
     ).mappings().first()

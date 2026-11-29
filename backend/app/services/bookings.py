@@ -33,7 +33,7 @@ def register_absence(engine, student_id: int, session_id: int, registered_at: da
 
 def _eligible(conn: Connection, absence_id: int) -> list[dict]:
     origin = conn.execute(
-        select(absences.c.id, absences.c.student_id, absences.c.registered_at, sessions.c.starts_at, groups.c.level, groups.c.modality)
+        select(absences.c.id, absences.c.student_id, absences.c.registered_at, sessions.c.starts_at, sessions.c.level, sessions.c.modality)
         .join(sessions, sessions.c.id == absences.c.session_id)
         .join(groups, groups.c.id == sessions.c.group_id)
         .where(absences.c.id == absence_id, absences.c.status == "accepted")
@@ -46,9 +46,9 @@ def _eligible(conn: Connection, absence_id: int) -> list[dict]:
     last_day = original_start.date() + timedelta(days=7)
     current_time = now_local()
     candidates = conn.execute(
-        select(sessions.c.id, sessions.c.starts_at, sessions.c.duration_minutes, sessions.c.capacity, groups.c.id.label("group_id"), groups.c.name, groups.c.level, groups.c.modality)
+        select(sessions.c.id, sessions.c.starts_at, sessions.c.duration_minutes, sessions.c.capacity, sessions.c.level, sessions.c.modality, groups.c.id.label("group_id"), groups.c.name)
         .join(groups, groups.c.id == sessions.c.group_id)
-        .where(sessions.c.enabled.is_(True), groups.c.active.is_(True), groups.c.level == origin.level, groups.c.modality == origin.modality)
+        .where(sessions.c.enabled.is_(True), groups.c.active.is_(True), sessions.c.level == origin.level, sessions.c.modality == origin.modality)
         .order_by(sessions.c.starts_at)
     ).mappings().all()
     result = []
@@ -88,8 +88,8 @@ def list_absences(engine) -> list[dict]:
                 sessions.c.starts_at,
                 sessions.c.duration_minutes.label("session_duration_minutes"),
                 groups.c.name.label("group_name"),
-                groups.c.level,
-                groups.c.modality,
+                sessions.c.level,
+                sessions.c.modality,
             )
             .join(students, students.c.id == absences.c.student_id)
             .join(sessions, sessions.c.id == absences.c.session_id)

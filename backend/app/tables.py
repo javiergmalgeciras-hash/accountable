@@ -63,6 +63,8 @@ sessions = Table(
     Column("group_id", ForeignKey("groups.id", ondelete="RESTRICT"), nullable=False),
     Column("starts_at", DateTime(timezone=True), nullable=False),
     Column("duration_minutes", Integer),
+    Column("level", String(40), nullable=False),
+    Column("modality", String(40), nullable=False),
     Column("capacity", Integer, nullable=False),
     Column("enabled", Boolean, nullable=False, default=True),
     Column("manual", Boolean, nullable=False, default=False),

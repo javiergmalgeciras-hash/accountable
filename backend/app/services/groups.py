@@ -69,7 +69,17 @@ def _student_ids(conn, ids: list[int]) -> list[int]:
 
 
 def _make_session(conn, group_id: int, starts_at: datetime, capacity: int, manual: bool = False, duration_minutes: int | None = None) -> int:
-    result = conn.execute(insert(sessions).values(group_id=group_id, starts_at=starts_at, duration_minutes=duration_minutes, capacity=capacity, enabled=True, manual=manual))
+    group = conn.execute(select(groups.c.level, groups.c.modality).where(groups.c.id == group_id)).one()
+    result = conn.execute(insert(sessions).values(
+        group_id=group_id,
+        starts_at=starts_at,
+        duration_minutes=duration_minutes,
+        level=group.level,
+        modality=group.modality,
+        capacity=capacity,
+        enabled=True,
+        manual=manual,
+    ))
     session_id = result.inserted_primary_key[0]
     ids = conn.execute(select(group_students.c.student_id).where(group_students.c.group_id == group_id)).scalars().all()
     for student_id in ids:
@@ -162,7 +172,19 @@ def update_group(engine, group_id: int, payload: dict) -> dict:
         values = _validate(payload, len(chosen), legacy_duration_days=legacy_duration_days)
         occupancy_query = select(sessions.c.id, sessions.c.capacity).where(sessions.c.group_id == group_id, sessions.c.starts_at > now_local())
         for session_id, _capacity in conn.execute(occupancy_query):
-            occupied, _ = occupancy(engine, session_id, conn=conn)
+            excused = set(conn.execute(
+                select(absences.c.student_id).where(
+                    absences.c.session_id == session_id,
+                    absences.c.status == "accepted",
+                )
+            ).scalars().all())
+            booked_recoveries = conn.execute(
+                select(recoveries.c.id).where(
+                    recoveries.c.session_id == session_id,
+                    recoveries.c.status == "confirmed",
+                )
+            ).scalars().all()
+            occupied = len(set(chosen) - excused) + len(booked_recoveries)
             if occupied > values["capacity"]:
                 raise DomainError("El aforo no puede quedar por debajo de la ocupación de una sesión futura.", 409)
         try:

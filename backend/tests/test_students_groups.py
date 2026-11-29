@@ -4,11 +4,11 @@ import pytest
 from sqlalchemy import insert, select, update
 
 from backend.app.seed import seed_data
-from backend.app.services.bookings import register_absence
+from backend.app.services.bookings import eligible_recoveries, list_absences, register_absence
 from backend.app.services.calendar import enable_manual_session, set_calendar_day
 from backend.app.services.common import DomainError
 from backend.app.services.groups import create_group, list_groups, update_group
-from backend.app.services.sessions import occupancy
+from backend.app.services.sessions import get_session, occupancy
 from backend.app.services.students import create_student, deactivate_student, get_student, update_student
 from backend.app.tables import absences, group_students, recoveries, session_students, sessions, students
 
@@ -62,6 +62,29 @@ def test_group_validates_capacity_and_assignment_references(engine):
     assert len(list_groups(engine)) == 1
     with pytest.raises(DomainError, match="aforo"):
         update_group(engine, group["id"], group_payload(capacity=1, studentIds=[item["id"] for item in students_list[:2]]))
+
+
+def test_group_edit_can_reduce_capacity_and_remove_students_together(engine):
+    members = [create_student(engine, {"name": f"Aforo {index}", "groupIds": []}) for index in range(3)]
+    group = create_group(
+        engine,
+        group_payload(capacity=3, studentIds=[student["id"] for student in members]),
+    )
+
+    updated = update_group(
+        engine,
+        group["id"],
+        group_payload(capacity=2, studentIds=[student["id"] for student in members[:2]]),
+    )
+
+    assert updated["capacity"] == 2
+    assert set(updated["studentIds"]) == {student["id"] for student in members[:2]}
+    with engine.connect() as conn:
+        future_ids = conn.execute(
+            select(sessions.c.id).where(sessions.c.group_id == group["id"])
+        ).scalars().all()
+    assert future_ids
+    assert all(occupancy(engine, session_id) == (2, 2) for session_id in future_ids)
 
 
 def test_group_assignment_cannot_exceed_a_full_group(engine):
@@ -242,6 +265,71 @@ def test_group_edit_preserves_sessions_referenced_by_absence_and_recovery(engine
     assert recovery == recovery_target.id
 
 
+def test_group_level_and_modality_edits_keep_recovery_compatibility_for_existing_session(engine, fixed_clock):
+    student = create_student(engine, {"name": "Alumna con ausencia", "groupIds": []})
+    origin_group = create_group(
+        engine,
+        group_payload(
+            name="Grupo origen",
+            weekday=3,
+            startTime="09:00",
+            level="Inicial",
+            modality="Reformer",
+            capacity=4,
+            studentIds=[student["id"]],
+        ),
+    )
+    target_group = create_group(
+        engine,
+        group_payload(
+            name="Grupo compatible",
+            weekday=3,
+            startTime="11:00",
+            level="Inicial",
+            modality="Reformer",
+            capacity=4,
+        ),
+    )
+    with engine.connect() as conn:
+        origin_id, origin_start = conn.execute(
+            select(sessions.c.id, sessions.c.starts_at)
+            .where(sessions.c.group_id == origin_group["id"], sessions.c.starts_at > fixed_clock)
+            .order_by(sessions.c.starts_at)
+        ).first()
+        target_id = conn.execute(
+            select(sessions.c.id)
+            .where(
+                sessions.c.group_id == target_group["id"],
+                sessions.c.starts_at == origin_start.replace(hour=11),
+            )
+        ).scalar_one()
+
+    absence = register_absence(engine, student["id"], origin_id, fixed_clock)
+    update_group(
+        engine,
+        origin_group["id"],
+        group_payload(
+            name="Grupo origen",
+            weekday=3,
+            startTime="09:00",
+            level="Avanzado",
+            modality="Suelo",
+            capacity=4,
+            studentIds=[student["id"]],
+        ),
+    )
+
+    origin_session = get_session(engine, origin_id)
+    absence_record = next(item for item in list_absences(engine) if item["id"] == absence["id"])
+    options = eligible_recoveries(engine, absence["id"])
+
+    assert origin_session["group"]["level"] == "Inicial"
+    assert origin_session["group"]["modality"] == "Reformer"
+    assert absence_record["level"] == "Inicial"
+    assert absence_record["modality"] == "Reformer"
+    assert target_id in {option["id"] for option in options}
+
+
 def test_group_edit_rolls_back_roster_change_that_overbooks_confirmed_recovery(engine, fixed_clock):
     students_list = [create_student(engine, {"name": f"Reserva {index}", "groupIds": []}) for index in range(3)]
     first_id, second_id, replacement_id = [student["id"] for student in students_list]
@@ -272,7 +360,7 @@ def test_group_edit_rolls_back_roster_change_that_overbooks_confirmed_recovery(e
             )
         )
 
-    with pytest.raises(DomainError, match="ocupación guardada no es válida"):
+    with pytest.raises(DomainError, match="aforo no puede quedar por debajo"):
         update_group(
             engine,
             group["id"],

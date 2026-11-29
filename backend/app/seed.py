@@ -144,7 +144,17 @@ def _add_session(conn, group_id: int, start: datetime, capacity: int, members: l
     existing = conn.execute(select(sessions.c.id).where(sessions.c.group_id == group_id, sessions.c.starts_at == start)).scalar_one_or_none()
     if existing is not None:
         return existing
-    result = conn.execute(insert(sessions).values(group_id=group_id, starts_at=start, duration_minutes=duration_minutes, capacity=capacity, enabled=True, manual=manual))
+    group = conn.execute(select(groups.c.level, groups.c.modality).where(groups.c.id == group_id)).one()
+    result = conn.execute(insert(sessions).values(
+        group_id=group_id,
+        starts_at=start,
+        duration_minutes=duration_minutes,
+        level=group.level,
+        modality=group.modality,
+        capacity=capacity,
+        enabled=True,
+        manual=manual,
+    ))
     session_id = result.inserted_primary_key[0]
     for student_id in members:
         conn.execute(insert(session_students).values(session_id=session_id, student_id=student_id))

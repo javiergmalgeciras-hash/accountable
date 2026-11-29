@@ -4,7 +4,7 @@
 
 - **Aplicación:** MVP local de Belén Pilates implementado según `docs/plan.md`, con React/Vite/TypeScript, FastAPI, SQLite, Alembic, datos ficticios y cinco áreas de gestión. La agenda predeterminada es **Agenda del día**, con vista semanal.
 - **Dominio:** asignaciones, aforo, ausencias, recuperaciones y calendario se gestionan en el backend. Las decisiones que `docs/intent.md` mantiene abiertas siguen sin fijarse.
-- **Pruebas al cierre:** Vitest pasó 18/18 pruebas y Playwright descubre 7 recorridos. El último resultado completo compartido antes de corregir dos tests fue pytest 26/27 y Playwright 5/7. Tras esas correcciones no se pudo repetir pytest ni ejecutar E2E desde esta sesión porque `uv` no puede leer la instalación Python administrada (error 5). `tsc --noEmit` pasó; Vite no pudo cargar su configuración por acceso denegado a `../../..`.
+- **Pruebas al cierre:** el build de producción del frontend terminó correctamente y `npm.cmd test` terminó con código 0: Vitest 18/18, pytest 30/30 y Playwright 7/7. pytest usó `PYTEST_ADDOPTS='--basetemp=.cache/pytest-review-20261129 -p no:cacheprovider'` y `UV_CACHE_DIR=.cache/uv-task`; los servidores E2E se cerraron tras los siete recorridos para completar su cierre en Windows.
 - **Deployment:** solo existe el modo local SQLite. No se configuraron Supabase Auth/Postgres ni Render y no se desplegó la aplicación.
 - **Rama y árbol de trabajo:** `mvp` está 3 commits por delante de `origin/mvp`; hay cambios modificados y archivos nuevos sin commit. No se hizo commit ni push.
 
@@ -58,7 +58,7 @@ Verificación tras las correcciones: Vitest pasó (7 archivos, 18 pruebas) y Pla
 
 ### Siguiente paso concreto
 
-Mañana, desde la terminal donde Python 3.12 ya funcionó, ejecutar `npm.cmd test`. Si pytest y Playwright pasan, ejecutar `npm.cmd run build --workspace frontend`; si alguna suite falla, corregir el fallo sin omitir suites y actualizar este estado con el resultado final.
+Completado el 2026-11-29: `npm.cmd test` pasó Vitest (18/18), pytest (30/30) y Playwright (7/7); el build de producción pasó después de añadir `--configLoader runner` al script de frontend.
 
 ### Deployment
 
@@ -66,14 +66,14 @@ Sin cambios: aplicación local, sin deployment. Supabase Auth/Postgres y Render 
 
 ## Requisitos funcionales
 
-La implementación está escrita. TypeScript y Vitest están verificados; pytest y Playwright necesitan un entorno Python funcional para completar la verificación automatizada.
+La verificación automatizada más reciente terminó correctamente: `npm.cmd test` pasó Vitest (18/18), pytest (30/30) y Playwright (7/7).
 
 | ID | Requisito | Implementación | Evidencia escrita |
 |---|---|---|---|
 | RF-01 | Alta, consulta, edición y baja de alumnos; nombre obligatorio y único; teléfono opcional. | Implementado | Vitest, pytest y E2E de alta sin teléfono, búsqueda, edición y baja. |
 | RF-02 | Unicidad normalizada y referencias estables al editar el nombre. | Implementado | Vitest, pytest y E2E de cambio de nombre y grupos conservados. |
 | RF-03 | Búsqueda por nombre y asignación a grupos. | Implementado | pytest y E2E de búsqueda y asignaciones. |
-| RF-04 | Grupos, niveles, modalidades y varios días semanales con hora y duración independientes, atajos, copia de horarios, resumen por intervalos, aforo y participantes. | Implementado; TypeScript y Vitest verificados. Backend/E2E pendientes de ejecución. Los grupos migrados sin duración siguen siendo editables y mantienen esa duración pendiente. | Vitest cubre selección rápida, copia, resumen, validaciones, edición, horarios antiguos e intervalos. Se añadieron recorridos de API/backend y E2E para horarios por día, edición, sesiones reservadas y rollback cuando los cambios superarían el aforo. |
+| RF-04 | Grupos, niveles, modalidades y varios días semanales con hora y duración independientes, atajos, copia de horarios, resumen por intervalos, aforo y participantes. | Implementado y verificado con `npm.cmd test`. Los grupos migrados sin duración siguen siendo editables y mantienen esa duración pendiente. | Vitest cubre selección rápida, copia, resumen, validaciones, edición, horarios antiguos e intervalos. pytest y E2E cubren horarios por día, edición, sesiones reservadas y rollback cuando los cambios superarían el aforo. |
 | RF-05 | Consulta de sesiones, participantes, ausencias, recuperaciones, ocupación y plazas libres. | Implementado | Vitest y E2E en las vistas diaria y semanal. |
 | RF-06 | Ocupación calculada en backend sin superar el aforo. | Implementado | pytest de cambios de plazas y reservas concurrentes. |
 | RF-07 | Ausencia con 24 horas mínimas y liberación de plaza. | Implementado | pytest del límite exacto y rechazo; E2E válido y tardío. |
@@ -96,6 +96,26 @@ Una vez instaladas las dependencias:
 7. `npm run empty` y confirmar escribiendo `yes` para vaciar la base local.
 
 La base de desarrollo predeterminada está en `data/pilates.db`. Las pruebas y Playwright usan bases SQLite aisladas. El backend local solo acepta `PILATES_DATABASE_URL` con SQLite; no lee `DATABASE_URL` ni se conecta a Supabase.
+
+## Revisión frente a main — 2026-11-29
+
+Hallazgos importantes corregidos:
+
+- La validación del aforo durante la edición de un grupo calcula la ocupación con los alumnos elegidos y las reservas existentes; ahora permite reducir aforo y retirar alumnos en la misma operación cuando la ocupación final cabe.
+- Cada sesión guarda el nivel y la modalidad con que se creó. La migración `0004_session_tags` rellena esos datos en sesiones existentes; las consultas de sesiones y recuperaciones usan los valores guardados para mantener estable la compatibilidad histórica.
+- Se añadieron pruebas de regresión para la edición de aforo, la elegibilidad de recuperaciones tras editar un grupo y el relleno de datos de la migración.
+- La regresión de `0004_session_tags` ahora migra sesiones con alumnos, una ausencia aceptada y una recuperación confirmada. Comprueba los tags, los IDs y las relaciones conservadas, además de que `PRAGMA foreign_key_check` no devuelva errores. La prueba pasó sin detectar defectos en la migración.
+- Vite usa el cargador `runner` en `frontend/package.json`; con él el servidor local y el de Playwright arrancan sin el error de acceso de esbuild a `../../..`.
+
+Verificación: `npm.cmd test` terminó con código 0. Vitest pasó 18/18 pruebas, pytest 30/30 y Playwright 7/7. pytest usó `.cache/pytest-review-20261129` y la caché de `uv` local en `.cache/uv-task`; después de los siete recorridos se cerraron los servidores de prueba en los puertos 8001 y 5174 para completar su cierre en Windows.
+
+## Build de producción del frontend — 2026-11-29
+
+- El comando inicial `npm.cmd run build --workspace frontend` falló al cargar `frontend/vite.config.ts`: el cargador predeterminado de esbuild no pudo leer `../../..` en Windows.
+- Se añadió `--configLoader runner` al comando `build` de `frontend/package.json`, sin cambiar dependencias ni otros scripts.
+- La compilación posterior pasó `tsc --noEmit` y generó `frontend/dist` con Vite 7.3.8 bajo Node 26.13.1.
+- La opción se pasa como argumento CLI de Vite desde un script npm, sin sintaxis específica de un sistema operativo. El rango de Node declarado por Vite 7.3.8 (`^20.19.0 || >=22.12.0`) incluye Node 24, que es el runtime predeterminado actual de Render. El despliegue real en Render aún no se configura ni prueba; corresponde a una fase posterior del curso.
+- Después del build, `npm.cmd test` pasó las 55 pruebas: Vitest 18/18, pytest 30/30 y Playwright 7/7. Se usaron la caché local `.cache/uv-task` y `PYTEST_ADDOPTS='--basetemp=.cache/pytest-review-20261129 -p no:cacheprovider'`; los servidores E2E se cerraron después de completar los recorridos para finalizar el proceso en Windows.
 
 ## Fases posteriores del curso
 
