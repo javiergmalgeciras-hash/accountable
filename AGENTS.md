@@ -7,7 +7,7 @@ Este repositorio sigue el curso AI SDLC de Ed Donner. Se conserva su arquitectur
 - Al comenzar una tarea, lee primero `docs/spec.md`. Describe el producto actual y es la referencia para su dominio, alcance y comportamiento.
 - Identifica la rama actual. Cada cambio tiene una carpeta `docs/changes/<nombre-de-rama>/` con `intent.md` y `plan.md`; crea ambos documentos en esa carpeta para un cambio nuevo.
 - Lee únicamente la carpeta del cambio en curso. No leas la intención ni el plan de otras ramas salvo que el usuario lo solicite.
-- Usa `docs/TECH_STACK.md` para las tecnologías y la fase del curso, `docs/STATUS.md` para el estado y la ejecución, y `.agents/skills/brand/SKILL.md` para la identidad visual cuando corresponda.
+- Usa `docs/TECH_STACK.md` para las tecnologías y la fase del curso, `docs/STATUS.md` para el estado y la ejecución, `docs/STANDARDS.md` para los estándares de ingeniería y `.agents/skills/brand/SKILL.md` para la identidad visual cuando corresponda.
 - La especificación del producto prevalece si hay contradicciones entre documentos. Las decisiones que marca como pendientes deben quedar abiertas; no inventes políticas para resolverlas.
 - Si los ejemplos de CRM, ERP o contabilidad del curso contradicen el producto definido en `docs/spec.md`, conserva el procedimiento y adapta el ejemplo al dominio de pilates. No incorpores organizaciones, contactos, oportunidades, facturas ni libros contables al alcance.
 

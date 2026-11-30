@@ -129,3 +129,9 @@ Verificación: `npm.cmd test` terminó con código 0. Vitest pasó 18/18 pruebas
 - Semana 1, día 4: harness, estándares, hooks, CI y ejercicio separado de modo oscuro.
 - Semana 1, día 5: revisión con agentes, Supabase Auth/Postgres, RLS y Render.
 - Semana 2: worktrees, integración de equipo, fábrica de agentes y capstone con OpenRouter.
+
+## Referencia a estándares — 2026-11-30
+
+- `AGENTS.md` enlaza `docs/STANDARDS.md` como referencia para los estándares de ingeniería.
+- `docs/REVIEW.md` incluye una comprobación explícita de los cambios frente a esos estándares.
+- `docs/STANDARDS.md` no se modificó.
