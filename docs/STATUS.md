@@ -2,11 +2,18 @@
 
 ## Ahora
 
-- **Aplicación:** MVP local de Belén Pilates implementado según `docs/plan.md`, con React/Vite/TypeScript, FastAPI, SQLite, Alembic, datos ficticios y cinco áreas de gestión. La agenda predeterminada es **Agenda del día**, con vista semanal.
-- **Dominio:** asignaciones, aforo, ausencias, recuperaciones y calendario se gestionan en el backend. Las decisiones que `docs/intent.md` mantiene abiertas siguen sin fijarse.
+- **Aplicación:** MVP local de Belén Pilates implementado según `docs/changes/mvp/plan.md`, con React/Vite/TypeScript, FastAPI, SQLite, Alembic, datos ficticios y cinco áreas de gestión. La agenda predeterminada es **Agenda del día**, con vista semanal.
+- **Dominio:** asignaciones, aforo, ausencias, recuperaciones y calendario se gestionan en el backend. Las decisiones pendientes están registradas en `docs/spec.md`.
 - **Pruebas al cierre:** el build de producción del frontend terminó correctamente y `npm.cmd test` terminó con código 0: Vitest 18/18, pytest 30/30 y Playwright 7/7. pytest usó `PYTEST_ADDOPTS='--basetemp=.cache/pytest-review-20261129 -p no:cacheprovider'` y `UV_CACHE_DIR=.cache/uv-task`; los servidores E2E se cerraron tras los siete recorridos para completar su cierre en Windows.
 - **Deployment:** solo existe el modo local SQLite. No se configuraron Supabase Auth/Postgres ni Render y no se desplegó la aplicación.
 - **Rama y árbol de trabajo:** `mvp` está 3 commits por delante de `origin/mvp`; hay cambios modificados y archivos nuevos sin commit. No se hizo commit ni push.
+
+## Organización de documentación — 2026-11-30
+
+- `docs/spec.md` describe el producto actual y contiene el problema, el alcance funcional y las decisiones pendientes.
+- La intención y el plan originales del MVP están en `docs/changes/mvp/intent.md` y `docs/changes/mvp/plan.md`.
+- `AGENTS.md` establece que se lea primero la especificación y después solo la carpeta del cambio en curso. `docs/REVIEW.md` pide señalar código cuyo comportamiento no esté descrito en la especificación.
+- Esta reorganización solo modificó documentación; no se cambió código ni se ejecutaron pruebas.
 
 ## Revisión frente a main — 2026-11-25
 

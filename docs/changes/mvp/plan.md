@@ -1,6 +1,8 @@
 # Plan de Build — MVP de Belén Pilates
 
-Este plan implementa el alcance de `docs/intent.md` y `docs/spec.md` en la fase local del MVP. La estructura de código propuesta todavía no existe; se mantiene dentro del stack de `docs/TECH_STACK.md`. Supabase Auth, PostgreSQL, Render, el modo oscuro y OpenRouter quedan fuera de estas fases.
+> Estado: completado. Este documento conserva el plan original del cambio `mvp`; la aplicación local está implementada.
+
+Este plan implementó el alcance del cambio descrito en `docs/changes/mvp/intent.md` y hoy documentado en `docs/spec.md`, dentro de la fase local del MVP. Se mantuvo dentro del stack de `docs/TECH_STACK.md`. Supabase Auth, PostgreSQL, Render, el modo oscuro y OpenRouter quedaron fuera de estas fases.
 
 ## Files that change
 
@@ -48,7 +50,7 @@ Completar la prueba end-to-end de cada flujo, corregir diferencias entre la inte
 
 ## Risks
 
-- **Dashboard sin elegir:** `docs/spec.md` deja pendiente escoger entre tres propuestas. Elegir una antes de la Fase 4; no implementar las tres como dashboards distintos.
+- **Dashboard:** se eligió Agenda del día como vista inicial y se conserva la vista semanal como alternativa.
 - **Decisiones de negocio abiertas:** siguen pendientes la conducta de recurrencias en festivos, las correcciones administrativas de recuperaciones confirmadas, el número de recuperaciones por ausencia y el tratamiento de reservas no usadas. No fijar esas políticas en código hasta validarlas. La especificación sí exige habilitación manual de sesiones y que una recuperación confirmada no se cancele desde la interfaz.
 - **Fechas y zona horaria:** los límites de 24 horas y siete días deben compararse con fechas deterministas y una zona horaria que el centro confirme. No fijar una zona horaria de producción a partir del entorno de desarrollo.
 - **Nombres homónimos:** la unicidad por nombre puede impedir registrar a dos alumnos con el mismo nombre. Mantener la regla especificada y mostrar un mensaje claro; la aceptación operativa sigue pendiente.

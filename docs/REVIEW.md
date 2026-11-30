@@ -8,7 +8,8 @@ Make a separate pass over every change for each of these:
 
 - **Bugs:** the code does what it's meant to, including when something goes wrong.
 - **Security:** no secrets or personal data are exposed, and nobody can do what they shouldn't.
-- **Matches spec.md and plan.md:** the change does what those documents say, with nothing missing and nothing extra.
+- **Matches the current change:** the change does what `docs/spec.md` and `docs/changes/<branch name>/plan.md` say, with nothing missing and nothing extra.
+- **Unspecified behavior:** flag code that implements behavior not described by `docs/spec.md`.
 
 ## Important
 

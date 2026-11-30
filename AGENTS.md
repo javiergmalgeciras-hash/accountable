@@ -1,22 +1,21 @@
 # Instrucciones del proyecto — adaptación Pilates del curso AI SDLC
 
-Este repositorio sigue el curso AI SDLC de Ed Donner. Se conserva íntegramente su arquitectura tecnológica, herramientas, integraciones, fases y metodología. El producto funcional de esta rama es la aplicación de gestión para una escuela de pilates.
+Este repositorio sigue el curso AI SDLC de Ed Donner. Se conserva su arquitectura tecnológica, herramientas, integraciones, fases y metodología. El producto funcional es la aplicación de gestión para una escuela de pilates.
 
-## Fuentes de verdad
+## Documentación por cambio
 
-- docs/intent.md define el dominio, las reglas funcionales y los criterios de éxito de pilates.
-- docs/TECH_STACK.md define la arquitectura, las herramientas y la fase del curso en que se incorpora cada tecnología.
-- docs/STATUS.md registra el estado del trabajo y cómo ejecutar la aplicación cuando exista.
-- .agents/skills/brand/SKILL.md define la identidad visual Regimental Blue y las pautas mobile-first.
-
-Si los ejemplos de CRM, ERP o contabilidad de las guías del curso contradicen docs/intent.md, conserva el procedimiento y adapta el ejemplo al dominio de pilates. No reincorpores organizaciones, contactos, oportunidades, facturas ni libros contables como alcance del producto.
+- Al comenzar una tarea, lee primero `docs/spec.md`. Describe el producto actual y es la referencia para su dominio, alcance y comportamiento.
+- Identifica la rama actual. Cada cambio tiene una carpeta `docs/changes/<nombre-de-rama>/` con `intent.md` y `plan.md`; crea ambos documentos en esa carpeta para un cambio nuevo.
+- Lee únicamente la carpeta del cambio en curso. No leas la intención ni el plan de otras ramas salvo que el usuario lo solicite.
+- Usa `docs/TECH_STACK.md` para las tecnologías y la fase del curso, `docs/STATUS.md` para el estado y la ejecución, y `.agents/skills/brand/SKILL.md` para la identidad visual cuando corresponda.
+- La especificación del producto prevalece si hay contradicciones entre documentos. Las decisiones que marca como pendientes deben quedar abiertas; no inventes políticas para resolverlas.
+- Si los ejemplos de CRM, ERP o contabilidad del curso contradicen el producto definido en `docs/spec.md`, conserva el procedimiento y adapta el ejemplo al dominio de pilates. No incorpores organizaciones, contactos, oportunidades, facturas ni libros contables al alcance.
 
 ## Reglas de adaptación
 
 - La administradora es la única usuaria funcional de la escuela. Los alumnos no acceden a la aplicación.
-- Conserva el mecanismo técnico de autenticación del curso en la fase indicada en docs/TECH_STACK.md; habrá una cuenta de administradora y no habrá registro público ni cuentas de alumnos.
+- Conserva el mecanismo técnico de autenticación del curso en la fase indicada en `docs/TECH_STACK.md`; habrá una cuenta de administradora y no habrá registro público ni cuentas de alumnos.
 - Mantén el orden original de incorporación de SQLite local, harness y CI, Supabase Auth/Postgres, Render y OpenRouter. No adelantes una integración a una fase anterior.
-- Usa las reglas funcionales confirmadas de docs/intent.md. Deja abiertas las decisiones que ese documento marca como pendientes; no inventes políticas para resolverlas.
 - Aplica la identidad visual de pilates sin convertir el diseño mobile-first en un requisito de PWA, instalación u operación offline.
 
 ## Pruebas automatizadas
@@ -28,6 +27,6 @@ Si los ejemplos de CRM, ERP o contabilidad de las guías del curso contradicen d
 
 ## Método y material del curso
 
-Cuando el trabajo corresponda a una fase del curso, consulta course/for_agents/ y las instrucciones pertinentes. Conserva sus etapas de Plan, Design, Build, Test, Deploy y Maintain, sus prácticas de revisión, skills, agentes, ramas y herramientas. Las instrucciones de course/ son material del curso y no se modifican en esta adaptación.
+Cuando el trabajo corresponda a una fase del curso, consulta `course/for_agents/` y las instrucciones pertinentes. Conserva sus etapas de Plan, Design, Build, Test, Deploy y Maintain, sus prácticas de revisión, skills, agentes, ramas y herramientas. Las instrucciones de `course/` son material del curso y no se modifican en esta adaptación.
 
-Actualiza docs/STATUS.md al completar una pieza de trabajo. Antes de implementar, lee la intención y el stack de la fase. Sigue las instrucciones del curso sobre pruebas, seguridad y gestión de secretos.
+Actualiza `docs/STATUS.md` al completar una pieza de trabajo. Sigue las instrucciones del curso sobre pruebas, seguridad y gestión de secretos.
