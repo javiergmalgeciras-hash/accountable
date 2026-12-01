@@ -4,9 +4,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.app.database import make_engine, upgrade_database
+from backend.app.database import get_engine, make_engine, upgrade_database
 from backend.app.main import app
-from backend.app.database import get_engine
 
 FIXED_NOW = datetime(2026, 11, 17, 12, 0)
 

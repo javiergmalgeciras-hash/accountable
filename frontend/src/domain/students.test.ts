@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeOptionalPhone, normalizeStudentName, studentUpdatePayload, validateStudentName } from './students';
+import {
+  normalizeOptionalPhone,
+  normalizeStudentName,
+  studentUpdatePayload,
+  validateStudentName,
+} from './students';
 import type { Student } from '../types';
 
 const records: Student[] = [
@@ -13,13 +18,24 @@ describe('reglas visibles de alumnos', () => {
   });
 
   it('rechaza nombres vacíos y duplicados al normalizar espacios y mayúsculas', () => {
-    expect(validateStudentName('   ', records)).toBe('El nombre del alumno es obligatorio.');
+    expect(validateStudentName('   ', records)).toBe(
+      'El nombre del alumno es obligatorio.',
+    );
     expect(normalizeStudentName('  MARÍA   LÓPEZ ')).toBe('maría lópez');
-    expect(validateStudentName('  MARÍA   LÓPEZ ', records)).toBe('Ya existe un alumno con ese nombre.');
+    expect(validateStudentName('  MARÍA   LÓPEZ ', records)).toBe(
+      'Ya existe un alumno con ese nombre.',
+    );
   });
 
   it('permite editar su propio nombre sin cambiar el ID ni los grupos asignados', () => {
-    const result = studentUpdatePayload(records[0], { name: 'María López García' });
-    expect(result).toEqual({ id: 12, name: 'María López García', phone: null, groupIds: [3, 8] });
+    const result = studentUpdatePayload(records[0], {
+      name: 'María López García',
+    });
+    expect(result).toEqual({
+      id: 12,
+      name: 'María López García',
+      phone: null,
+      groupIds: [3, 8],
+    });
   });
 });

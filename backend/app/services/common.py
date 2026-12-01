@@ -45,7 +45,11 @@ def to_iso(value: datetime) -> str:
 
 
 def next_occurrences(weekday: int, start: date, days: int = 42) -> list[date]:
-    return [start + timedelta(days=offset) for offset in range(days) if (start + timedelta(days=offset)).weekday() == weekday]
+    return [
+        start + timedelta(days=offset)
+        for offset in range(days)
+        if (start + timedelta(days=offset)).weekday() == weekday
+    ]
 
 
 def parse_time(value: str) -> time:

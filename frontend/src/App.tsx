@@ -21,44 +21,158 @@ export default function App() {
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [agendaView, setAgendaView] = useState<'day' | 'week'>('day');
   const [search, setSearch] = useState('');
-  const [matches, setMatches] = useState<Student[]>([]);
+  const [searchResults, setSearchResults] = useState<{
+    query: string;
+    students: Student[];
+  } | null>(null);
+  const query = search.trim();
+  const matches = searchResults?.query === query ? searchResults.students : [];
 
   useEffect(() => {
-    if (!search.trim()) { setMatches([]); return; }
+    if (!query) return;
     let active = true;
     const timer = window.setTimeout(() => {
-      void api.students(search).then((result) => { if (active) setMatches(result.slice(0, 6)); }).catch(() => { if (active) setMatches([]); });
+      void api
+        .students(query)
+        .then((result) => {
+          if (active) setSearchResults({ query, students: result.slice(0, 6) });
+        })
+        .catch(() => {
+          if (active) setSearchResults({ query, students: [] });
+        });
     }, 180);
-    return () => { active = false; window.clearTimeout(timer); };
-  }, [search]);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [query]);
 
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <a className="brand" href="#agenda" onClick={(event) => { event.preventDefault(); setPage('agenda'); }}>
+        <a
+          className="brand"
+          href="#agenda"
+          onClick={(event) => {
+            event.preventDefault();
+            setPage('agenda');
+          }}
+        >
           <img src="/assets/brand/logo.webp" alt="" />
-          <span><strong>Belén Pilates</strong><small>Gestión de pilates</small></span>
+          <span>
+            <strong>Belén Pilates</strong>
+            <small>Gestión de pilates</small>
+          </span>
         </a>
         <nav aria-label="Navegación principal" className="side-nav">
-          {navigation.map((item) => <button key={item.id} type="button" className={page === item.id ? 'active' : ''} aria-current={page === item.id ? 'page' : undefined} onClick={() => { setPage(item.id); setSearch(''); }}><span className="nav-symbol" aria-hidden="true">{item.symbol}</span><span>{item.label}</span></button>)}
+          {navigation.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={page === item.id ? 'active' : ''}
+              aria-current={page === item.id ? 'page' : undefined}
+              onClick={() => {
+                setPage(item.id);
+                setSearch('');
+              }}
+            >
+              <span className="nav-symbol" aria-hidden="true">
+                {item.symbol}
+              </span>
+              <span>{item.label}</span>
+            </button>
+          ))}
         </nav>
-        <div className="sidebar-note"><strong>Agenda del centro</strong><p>Consulta las clases y sus plazas disponibles.</p></div>
+        <div className="sidebar-note">
+          <strong>Agenda del centro</strong>
+          <p>Consulta las clases y sus plazas disponibles.</p>
+        </div>
       </aside>
       <main className="main-area">
         <header className="topbar">
           <div className="global-search-wrap">
-          <label className="search-box"><span className="search-icon" aria-hidden="true" /><input aria-label="Buscar alumno" placeholder="Buscar alumno" value={search} onFocus={() => setPage('students')} onChange={(event) => { setSearch(event.target.value); setPage('students'); }} /></label>
-            {search.trim() && <div className="search-results" role="listbox" aria-label="Resultados de alumnos">{matches.length ? matches.map((student) => <button key={student.id} role="option" type="button" onClick={() => { setSearch(student.name); setPage('students'); }}><strong>{student.name}</strong><span>{student.phone || 'Sin teléfono'}</span></button>) : <p>No se encontraron alumnos.</p>}</div>}
+            <label className="search-box">
+              <span className="search-icon" aria-hidden="true" />
+              <input
+                aria-label="Buscar alumno"
+                placeholder="Buscar alumno"
+                value={search}
+                onFocus={() => setPage('students')}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage('students');
+                }}
+              />
+            </label>
+            {query && (
+              <div className="search-results">
+                {matches.length ? (
+                  matches.map((student) => (
+                    <button
+                      key={student.id}
+                      type="button"
+                      onClick={() => {
+                        setSearch(student.name);
+                        setPage('students');
+                      }}
+                    >
+                      <strong>{student.name}</strong>
+                      <span>{student.phone || 'Sin teléfono'}</span>
+                    </button>
+                  ))
+                ) : (
+                  <p>No se encontraron alumnos.</p>
+                )}
+              </div>
+            )}
           </div>
-          <div className="admin-chip"><img src="/assets/brand/logo.webp" alt="" /><span><strong>Belén Pilates</strong><small>Administración</small></span></div>
+          <div className="admin-chip">
+            <img src="/assets/brand/logo.webp" alt="" />
+            <span>
+              <strong>Belén Pilates</strong>
+              <small>Administración</small>
+            </span>
+          </div>
         </header>
-        {page === 'agenda' && <AgendaPage selectedDate={selectedDate} view={agendaView} onDateChange={setSelectedDate} onViewChange={setAgendaView} onOpenAbsences={() => setPage('absences')} />}
+        {page === 'agenda' && (
+          <AgendaPage
+            selectedDate={selectedDate}
+            view={agendaView}
+            onDateChange={setSelectedDate}
+            onViewChange={setAgendaView}
+            onOpenAbsences={() => setPage('absences')}
+          />
+        )}
         {page === 'students' && <StudentsPage search={search} />}
         {page === 'groups' && <GroupsPage />}
         {page === 'absences' && <AbsencesPage />}
         {page === 'calendar' && <CalendarPage />}
       </main>
-      <nav className="mobile-nav" aria-label="Navegación móvil">{navigation.map((item) => <button key={item.id} className={page === item.id ? 'active' : ''} type="button" aria-current={page === item.id ? 'page' : undefined} onClick={() => { setPage(item.id); setSearch(''); }}><span aria-hidden="true">{item.symbol}</span><small>{item.id === 'groups' ? 'Grupos' : item.id === 'absences' ? 'Ausencias' : item.id === 'calendar' ? 'Calendario' : item.label}</small></button>)}</nav>
+      <nav className="mobile-nav" aria-label="Navegación móvil">
+        {navigation.map((item) => (
+          <button
+            key={item.id}
+            className={page === item.id ? 'active' : ''}
+            type="button"
+            aria-current={page === item.id ? 'page' : undefined}
+            onClick={() => {
+              setPage(item.id);
+              setSearch('');
+            }}
+          >
+            <span aria-hidden="true">{item.symbol}</span>
+            <small>
+              {item.id === 'groups'
+                ? 'Grupos'
+                : item.id === 'absences'
+                  ? 'Ausencias'
+                  : item.id === 'calendar'
+                    ? 'Calendario'
+                    : item.label}
+            </small>
+          </button>
+        ))}
+      </nav>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import argparse
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, time, timedelta
+from typing import TypedDict
 
 from sqlalchemy import delete, insert, select
 
@@ -18,16 +19,91 @@ from backend.app.tables import (
     students,
 )
 
+
+class SeedGroup(TypedDict):
+    name: str
+    level: str
+    modality: str
+    capacity: int
+    count: int
+    time: str
+    duration: int
+
+
 SEED_STUDENTS = 60
-GROUPS = [
-    {"name": "Reformer mañana", "level": "Inicial", "modality": "Reformer", "capacity": 8, "count": 6, "time": "08:00", "duration": 60},
-    {"name": "Suelo intermedio", "level": "Intermedio", "modality": "Suelo", "capacity": 10, "count": 10, "time": "09:30", "duration": 60},
-    {"name": "Reformer avanzado", "level": "Avanzado", "modality": "Reformer", "capacity": 8, "count": 5, "time": "11:00", "duration": 60},
-    {"name": "Suelo inicial", "level": "Inicial", "modality": "Suelo", "capacity": 10, "count": 4, "time": "16:30", "duration": 60},
-    {"name": "Reformer intermedio", "level": "Intermedio", "modality": "Reformer", "capacity": 8, "count": 8, "time": "18:00", "duration": 60},
-    {"name": "Suelo noche", "level": "Intermedio", "modality": "Suelo", "capacity": 10, "count": 8, "time": "19:30", "duration": 60},
-    {"name": "Reformer inicial tarde", "level": "Inicial", "modality": "Reformer", "capacity": 8, "count": 5, "time": "20:00", "duration": 60},
-    {"name": "Reformer avanzado tarde", "level": "Avanzado", "modality": "Reformer", "capacity": 8, "count": 8, "time": "20:30", "duration": 60},
+GROUPS: list[SeedGroup] = [
+    {
+        "name": "Reformer mañana",
+        "level": "Inicial",
+        "modality": "Reformer",
+        "capacity": 8,
+        "count": 6,
+        "time": "08:00",
+        "duration": 60,
+    },
+    {
+        "name": "Suelo intermedio",
+        "level": "Intermedio",
+        "modality": "Suelo",
+        "capacity": 10,
+        "count": 10,
+        "time": "09:30",
+        "duration": 60,
+    },
+    {
+        "name": "Reformer avanzado",
+        "level": "Avanzado",
+        "modality": "Reformer",
+        "capacity": 8,
+        "count": 5,
+        "time": "11:00",
+        "duration": 60,
+    },
+    {
+        "name": "Suelo inicial",
+        "level": "Inicial",
+        "modality": "Suelo",
+        "capacity": 10,
+        "count": 4,
+        "time": "16:30",
+        "duration": 60,
+    },
+    {
+        "name": "Reformer intermedio",
+        "level": "Intermedio",
+        "modality": "Reformer",
+        "capacity": 8,
+        "count": 8,
+        "time": "18:00",
+        "duration": 60,
+    },
+    {
+        "name": "Suelo noche",
+        "level": "Intermedio",
+        "modality": "Suelo",
+        "capacity": 10,
+        "count": 8,
+        "time": "19:30",
+        "duration": 60,
+    },
+    {
+        "name": "Reformer inicial tarde",
+        "level": "Inicial",
+        "modality": "Reformer",
+        "capacity": 8,
+        "count": 5,
+        "time": "20:00",
+        "duration": 60,
+    },
+    {
+        "name": "Reformer avanzado tarde",
+        "level": "Avanzado",
+        "modality": "Reformer",
+        "capacity": 8,
+        "count": 8,
+        "time": "20:30",
+        "duration": 60,
+    },
 ]
 
 
@@ -37,7 +113,17 @@ def clear_data(engine) -> None:
 
 
 def _clear(conn) -> None:
-    for table in (recoveries, absences, session_students, sessions, group_students, group_weekly_schedules, calendar_days, groups, students):
+    for table in (
+        recoveries,
+        absences,
+        session_students,
+        sessions,
+        group_students,
+        group_weekly_schedules,
+        calendar_days,
+        groups,
+        students,
+    ):
         conn.execute(delete(table))
 
 
@@ -82,37 +168,96 @@ def seed_data(engine, now: datetime | None = None) -> None:
             group_id = result.inserted_primary_key[0]
             group_ids.append(group_id)
             conn.execute(
-                insert(group_weekly_schedules).values(group_id=group_id, weekday=today.weekday(), start_time=definition["time"], duration_minutes=definition["duration"])
+                insert(group_weekly_schedules).values(
+                    group_id=group_id,
+                    weekday=today.weekday(),
+                    start_time=definition["time"],
+                    duration_minutes=definition["duration"],
+                )
             )
             members = student_ids[cursor : cursor + definition["count"]]
             cursor += definition["count"]
             assigned[group_id] = members
             for student_id in members:
-                conn.execute(insert(group_students).values(group_id=group_id, student_id=student_id))
-            _make_recurrence(conn, group_id, {"weekday": today.weekday(), "start_time": definition["time"], "duration_minutes": definition["duration"], "capacity": definition["capacity"]}, today, days=42, include_past_today=True)
+                conn.execute(
+                    insert(group_students).values(
+                        group_id=group_id, student_id=student_id
+                    )
+                )
+            _make_recurrence(
+                conn,
+                group_id,
+                {
+                    "weekday": today.weekday(),
+                    "start_time": definition["time"],
+                    "duration_minutes": definition["duration"],
+                    "capacity": definition["capacity"],
+                },
+                today,
+                days=42,
+                include_past_today=True,
+            )
 
         # A recovery booked on the seventh natural day after the original class.
         historical_start = datetime.combine(today - timedelta(days=7), time(9, 0))
-        historical_origin = _add_session(conn, group_ids[7], historical_start, GROUPS[7]["capacity"], assigned[group_ids[7]], duration_minutes=GROUPS[7]["duration"])
+        historical_origin = _add_session(
+            conn,
+            group_ids[7],
+            historical_start,
+            GROUPS[7]["capacity"],
+            assigned[group_ids[7]],
+            duration_minutes=GROUPS[7]["duration"],
+        )
         historical_absence = conn.execute(
-            insert(absences).values(student_id=assigned[group_ids[7]][0], session_id=historical_origin, registered_at=historical_start - timedelta(hours=24))
+            insert(absences).values(
+                student_id=assigned[group_ids[7]][0],
+                session_id=historical_origin,
+                registered_at=historical_start - timedelta(hours=24),
+            )
         ).inserted_primary_key[0]
 
         # The six day-of sessions show available and full classes, plus one recovery.
         for group_id, definition in zip(group_ids[:6], GROUPS[:6], strict=True):
             start = datetime.combine(today, time.fromisoformat(definition["time"]))
-            session_id = conn.execute(select(sessions.c.id).where(sessions.c.group_id == group_id, sessions.c.starts_at == start)).scalar_one_or_none()
+            session_id = conn.execute(
+                select(sessions.c.id).where(
+                    sessions.c.group_id == group_id, sessions.c.starts_at == start
+                )
+            ).scalar_one_or_none()
             if session_id is None:
-                session_id = _add_session(conn, group_id, start, definition["capacity"], assigned[group_id], duration_minutes=definition["duration"])
+                session_id = _add_session(
+                    conn,
+                    group_id,
+                    start,
+                    definition["capacity"],
+                    assigned[group_id],
+                    duration_minutes=definition["duration"],
+                )
             if group_id == group_ids[2]:
-                conn.execute(insert(recoveries).values(absence_id=historical_absence, session_id=session_id, confirmed_at=current, status="confirmed"))
+                conn.execute(
+                    insert(recoveries).values(
+                        absence_id=historical_absence,
+                        session_id=session_id,
+                        confirmed_at=current,
+                        status="confirmed",
+                    )
+                )
 
         # A class inside the 24-hour window demonstrates why an absence may be rejected.
         near_start = current + timedelta(hours=12)
-        near_start = near_start.replace(minute=0 if near_start.minute < 30 else 30, second=0, microsecond=0)
+        near_start = near_start.replace(
+            minute=0 if near_start.minute < 30 else 30, second=0, microsecond=0
+        )
         if near_start <= current + timedelta(hours=12):
             near_start += timedelta(minutes=30)
-        near_session = _add_session(conn, group_ids[1], near_start, GROUPS[1]["capacity"], assigned[group_ids[1]], duration_minutes=GROUPS[1]["duration"])
+        near_session = _add_session(
+            conn,
+            group_ids[1],
+            near_start,
+            GROUPS[1]["capacity"],
+            assigned[group_ids[1]],
+            duration_minutes=GROUPS[1]["duration"],
+        )
         conn.execute(
             insert(absences).values(
                 student_id=assigned[group_ids[1]][0],
@@ -125,52 +270,117 @@ def seed_data(engine, now: datetime | None = None) -> None:
         # An absence is already registered for a class two days ahead; its recovery is bookable
         # through the inclusive seventh day and one session beyond that is excluded.
         origin_start = datetime.combine(today + timedelta(days=2), time(8, 30))
-        origin_id = _add_session(conn, group_ids[0], origin_start, GROUPS[0]["capacity"], assigned[group_ids[0]], duration_minutes=GROUPS[0]["duration"])
-        pending_absence = conn.execute(
-            insert(absences).values(student_id=assigned[group_ids[0]][0], session_id=origin_id, registered_at=current)
+        origin_id = _add_session(
+            conn,
+            group_ids[0],
+            origin_start,
+            GROUPS[0]["capacity"],
+            assigned[group_ids[0]],
+            duration_minutes=GROUPS[0]["duration"],
+        )
+        conn.execute(
+            insert(absences).values(
+                student_id=assigned[group_ids[0]][0],
+                session_id=origin_id,
+                registered_at=current,
+            )
         ).inserted_primary_key[0]
         inclusive_day = today + timedelta(days=9)
         excluded_day = today + timedelta(days=10)
-        _add_session(conn, group_ids[6], datetime.combine(inclusive_day, time(16, 0)), GROUPS[6]["capacity"], assigned[group_ids[6]], duration_minutes=GROUPS[6]["duration"])
-        _add_session(conn, group_ids[6], datetime.combine(excluded_day, time(17, 0)), GROUPS[6]["capacity"], assigned[group_ids[6]], duration_minutes=GROUPS[6]["duration"])
+        _add_session(
+            conn,
+            group_ids[6],
+            datetime.combine(inclusive_day, time(16, 0)),
+            GROUPS[6]["capacity"],
+            assigned[group_ids[6]],
+            duration_minutes=GROUPS[6]["duration"],
+        )
+        _add_session(
+            conn,
+            group_ids[6],
+            datetime.combine(excluded_day, time(17, 0)),
+            GROUPS[6]["capacity"],
+            assigned[group_ids[6]],
+            duration_minutes=GROUPS[6]["duration"],
+        )
 
         holiday = today + timedelta(days=12)
-        conn.execute(insert(calendar_days).values(day=holiday, is_non_working=True, note="Festivo de ejemplo"))
+        conn.execute(
+            insert(calendar_days).values(
+                day=holiday, is_non_working=True, note="Festivo de ejemplo"
+            )
+        )
         manual_group = group_ids[3]
-        _add_session(conn, manual_group, datetime.combine(holiday, time(10, 0)), GROUPS[3]["capacity"], assigned[manual_group], manual=True, duration_minutes=GROUPS[3]["duration"])
+        _add_session(
+            conn,
+            manual_group,
+            datetime.combine(holiday, time(10, 0)),
+            GROUPS[3]["capacity"],
+            assigned[manual_group],
+            manual=True,
+            duration_minutes=GROUPS[3]["duration"],
+        )
 
 
-def _add_session(conn, group_id: int, start: datetime, capacity: int, members: list[int], manual: bool = False, duration_minutes: int | None = None) -> int:
-    existing = conn.execute(select(sessions.c.id).where(sessions.c.group_id == group_id, sessions.c.starts_at == start)).scalar_one_or_none()
+def _add_session(
+    conn,
+    group_id: int,
+    start: datetime,
+    capacity: int,
+    members: list[int],
+    manual: bool = False,
+    duration_minutes: int | None = None,
+) -> int:
+    existing = conn.execute(
+        select(sessions.c.id).where(
+            sessions.c.group_id == group_id, sessions.c.starts_at == start
+        )
+    ).scalar_one_or_none()
     if existing is not None:
         return existing
-    group = conn.execute(select(groups.c.level, groups.c.modality).where(groups.c.id == group_id)).one()
-    result = conn.execute(insert(sessions).values(
-        group_id=group_id,
-        starts_at=start,
-        duration_minutes=duration_minutes,
-        level=group.level,
-        modality=group.modality,
-        capacity=capacity,
-        enabled=True,
-        manual=manual,
-    ))
+    group = conn.execute(
+        select(groups.c.level, groups.c.modality).where(groups.c.id == group_id)
+    ).one()
+    result = conn.execute(
+        insert(sessions).values(
+            group_id=group_id,
+            starts_at=start,
+            duration_minutes=duration_minutes,
+            level=group.level,
+            modality=group.modality,
+            capacity=capacity,
+            enabled=True,
+            manual=manual,
+        )
+    )
     session_id = result.inserted_primary_key[0]
     for student_id in members:
-        conn.execute(insert(session_students).values(session_id=session_id, student_id=student_id))
+        conn.execute(
+            insert(session_students).values(
+                session_id=session_id, student_id=student_id
+            )
+        )
     return session_id
 
 
 def confirmed(action: str, input_fn=input) -> bool:
-    reply = input_fn(f"{action} datos de desarrollo. Escribe yes para confirmar: ").strip().casefold()
+    reply = (
+        input_fn(f"{action} datos de desarrollo. Escribe yes para confirmar: ")
+        .strip()
+        .casefold()
+    )
     if reply != "yes":
         print("Operación cancelada; no se cambiaron datos.")
         return False
     return True
 
 
-def run_operation(engine, *, empty: bool = False, yes: bool = False, input_fn=input) -> bool:
-    action = "Vaciar" if empty else "Reponer la semilla ficticia y vaciar los datos actuales"
+def run_operation(
+    engine, *, empty: bool = False, yes: bool = False, input_fn=input
+) -> bool:
+    action = (
+        "Vaciar" if empty else "Reponer la semilla ficticia y vaciar los datos actuales"
+    )
     if not yes and not confirmed(action, input_fn):
         return False
     if empty:
@@ -183,8 +393,14 @@ def run_operation(engine, *, empty: bool = False, yes: bool = False, input_fn=in
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Gestiona los datos locales ficticios de Belén Pilates.")
-    parser.add_argument("--empty", action="store_true", help="Vacía los datos locales en lugar de reponer la semilla.")
+    parser = argparse.ArgumentParser(
+        description="Gestiona los datos locales ficticios de Belén Pilates."
+    )
+    parser.add_argument(
+        "--empty",
+        action="store_true",
+        help="Vacía los datos locales en lugar de reponer la semilla.",
+    )
     parser.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     upgrade_database()

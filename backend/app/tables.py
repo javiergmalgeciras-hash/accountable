@@ -53,7 +53,9 @@ group_students = Table(
     "group_students",
     metadata,
     Column("group_id", ForeignKey("groups.id", ondelete="CASCADE"), primary_key=True),
-    Column("student_id", ForeignKey("students.id", ondelete="CASCADE"), primary_key=True),
+    Column(
+        "student_id", ForeignKey("students.id", ondelete="CASCADE"), primary_key=True
+    ),
 )
 
 sessions = Table(
@@ -75,16 +77,24 @@ Index("ix_sessions_starts_at", sessions.c.starts_at)
 session_students = Table(
     "session_students",
     metadata,
-    Column("session_id", ForeignKey("sessions.id", ondelete="CASCADE"), primary_key=True),
-    Column("student_id", ForeignKey("students.id", ondelete="RESTRICT"), primary_key=True),
+    Column(
+        "session_id", ForeignKey("sessions.id", ondelete="CASCADE"), primary_key=True
+    ),
+    Column(
+        "student_id", ForeignKey("students.id", ondelete="RESTRICT"), primary_key=True
+    ),
 )
 
 absences = Table(
     "absences",
     metadata,
     Column("id", Integer, primary_key=True),
-    Column("student_id", ForeignKey("students.id", ondelete="RESTRICT"), nullable=False),
-    Column("session_id", ForeignKey("sessions.id", ondelete="RESTRICT"), nullable=False),
+    Column(
+        "student_id", ForeignKey("students.id", ondelete="RESTRICT"), nullable=False
+    ),
+    Column(
+        "session_id", ForeignKey("sessions.id", ondelete="RESTRICT"), nullable=False
+    ),
     Column("registered_at", DateTime(timezone=True), nullable=False),
     Column("status", String(20), nullable=False, default="accepted"),
     UniqueConstraint("student_id", "session_id", name="uq_absence_student_session"),
@@ -94,8 +104,12 @@ recoveries = Table(
     "recoveries",
     metadata,
     Column("id", Integer, primary_key=True),
-    Column("absence_id", ForeignKey("absences.id", ondelete="RESTRICT"), nullable=False),
-    Column("session_id", ForeignKey("sessions.id", ondelete="RESTRICT"), nullable=False),
+    Column(
+        "absence_id", ForeignKey("absences.id", ondelete="RESTRICT"), nullable=False
+    ),
+    Column(
+        "session_id", ForeignKey("sessions.id", ondelete="RESTRICT"), nullable=False
+    ),
     Column("confirmed_at", DateTime(timezone=True), nullable=False),
     Column("status", String(20), nullable=False, default="confirmed"),
 )
@@ -108,4 +122,3 @@ calendar_days = Table(
     Column("is_non_working", Boolean, nullable=False, default=True),
     Column("note", Text),
 )
-

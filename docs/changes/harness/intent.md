@@ -19,7 +19,7 @@ Añadir `npm run check:quick` con las mismas comprobaciones sin las pruebas end-
 - Aplicar las reglas recomendadas de TypeScript, React Hooks y accesibilidad.
 - Ninguna función puede superar una complejidad ciclomática de 15.
 - No omitir reglas ni suites para hacer pasar las comprobaciones.
-- Gitleaks ignora únicamente el archivo local `.env`, que Git ya excluye.
+- Gitleaks conserva la excepción exacta para `.env`; el escaneo del árbol de trabajo omite además solo `.venv`, `node_modules` y `.cache` mediante una configuración específica. El escaneo del historial no usa esas exclusiones.
 - Mantener los recorridos end-to-end en `npm test` y `npm run check`.
 
 ## Criterios de éxito

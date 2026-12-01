@@ -1,0 +1,12 @@
+title = "Belén Pilates working-tree secret scan"
+
+[extend]
+path = ".gitleaks.toml"
+
+[[allowlists]]
+description = "Skip generated dependency and test-cache directories in directory scans."
+paths = [
+  '''(^|/)\.venv(/.*)?$''',
+  '''(^|/)node_modules(/.*)?$''',
+  '''(^|/)\.cache(/.*)?$''',
+]
