@@ -10,10 +10,30 @@
     "test:e2e": "playwright test",
     "e2e:prepare": "uv run python -m backend.app.seed --yes",
     "seed": "uv run python -m backend.app.seed",
-    "empty": "uv run python -m backend.app.seed --empty"
+    "empty": "uv run python -m backend.app.seed --empty",
+    "format": "prettier --write frontend && uv run ruff format backend",
+    "format:check": "prettier --check frontend",
+    "format:check:backend": "uv run ruff format --check backend",
+    "lint:frontend": "eslint frontend",
+    "lint:backend": "uv run ruff check backend",
+    "typecheck:frontend": "npm run typecheck --workspace frontend",
+    "typecheck:backend": "uv run ty check backend",
+    "secrets:check:dir": "gitleaks dir --redact=100 --config .gitleaks.toml .",
+    "secrets:check:git": "gitleaks git --log-opts=--all --redact=100 --config .gitleaks.toml .",
+    "check": "node scripts/run-checks.mjs",
+    "check:quick": "node scripts/run-checks.mjs --quick"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.1",
-    "concurrently": "^9.2.1"
+    "@eslint/js": "^9.39.1",
+    "@vitest/coverage-v8": "^4.1.12",
+    "concurrently": "^9.2.1",
+    "eslint": "^9.39.1",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^16.5.0",
+    "prettier": "^3.6.2",
+    "typescript-eslint": "^8.74.0"
   }
 }

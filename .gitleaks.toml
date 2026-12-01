@@ -1,0 +1,8 @@
+title = "Belén Pilates secret scan"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Ignore the local git-ignored environment file."
+paths = ['''(^|/)\.env$''']

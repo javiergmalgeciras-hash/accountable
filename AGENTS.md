@@ -22,7 +22,9 @@ Este repositorio sigue el curso AI SDLC de Ed Donner. Se conserva su arquitectur
 
 - `npm test` ejecuta las suites unitarias de Vitest y pytest, y las pruebas end-to-end de Playwright. Las ejecuta en serie y continúa con las siguientes aunque una falle.
 - El comando debe terminar con código distinto de cero si falla cualquier suite. Corrige los fallos antes de dar el trabajo por validado; no omitas una suite para obtener un resultado correcto.
-- En Windows PowerShell, verifica los cambios con `npm.cmd test` desde la raíz del repositorio.
+- `npm run check` ejecuta formato, lint, complejidad, tipos, escaneo de secretos y `npm test`, incluidas las pruebas end-to-end. Requiere al menos 80 % de cobertura de líneas en las suites unitarias.
+- `npm run check:quick` ejecuta las mismas comprobaciones sin las pruebas end-to-end. `npm run format` aplica el formato de Prettier y Ruff.
+- En Windows PowerShell, verifica los cambios con `npm.cmd run check` desde la raíz del repositorio.
 - pytest fija `PILATES_TEST_NOW` para que los casos de fecha y hora usen datos repetibles; Playwright fija el mismo instante en el backend, el seed y el reloj del navegador.
 
 ## Método y material del curso

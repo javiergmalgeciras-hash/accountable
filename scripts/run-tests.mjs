@@ -1,11 +1,14 @@
 import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
 import process from 'node:process';
 
 const suites = [
   ['Pruebas unitarias frontend (Vitest)', 'test:frontend'],
   ['Pruebas unitarias backend (pytest)', 'test:backend'],
-  ['Pruebas end-to-end (Playwright)', 'test:e2e'],
 ];
+if (!process.argv.includes('--quick')) {
+  suites.push(['Pruebas end-to-end (Playwright)', 'test:e2e']);
+}
 
 const npmCli = process.env.npm_execpath;
 if (!npmCli) {
@@ -14,12 +17,17 @@ if (!npmCli) {
 }
 
 let failures = 0;
+const env = {
+  ...process.env,
+  UV_CACHE_DIR: process.env.UV_CACHE_DIR || join(process.cwd(), '.cache', 'uv-task'),
+};
 
 for (const [label, script] of suites) {
   console.log(`\n=== ${label} ===`);
 
   const result = spawnSync(process.execPath, [npmCli, 'run', script], {
     stdio: 'inherit',
+    env,
   });
 
   if (result.error) {

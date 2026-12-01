@@ -14,12 +14,24 @@ dependencies = [
 dev = [
     "httpx>=0.28,<1",
     "pytest>=8.4,<9",
+    "pytest-cov>=7,<8",
+    "ruff>=0.14,<1",
+    "ty>=0.0.1a0,<1",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
 pythonpath = ["."]
-addopts = "-ra"
+addopts = "-ra --cov=backend.app --cov-report=term-missing --cov-fail-under=80"
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+extend-select = ["C901"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
 
 [tool.uv]
 package = false

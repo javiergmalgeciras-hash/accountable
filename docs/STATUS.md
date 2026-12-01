@@ -135,3 +135,12 @@ Verificación: `npm.cmd test` terminó con código 0. Vitest pasó 18/18 pruebas
 - `AGENTS.md` enlaza `docs/STANDARDS.md` como referencia para los estándares de ingeniería.
 - `docs/REVIEW.md` incluye una comprobación explícita de los cambios frente a esos estándares.
 - `docs/STANDARDS.md` no se modificó.
+
+## Comprobaciones del harness — 2026-12-01
+
+- Se configuraron `npm run check`, `npm run check:quick` y `npm run format`; el runner acumula los fallos y la variante rápida conserva Vitest y pytest, omitiendo Playwright.
+- Vitest y pytest exigen al menos 80 % de cobertura de líneas. ESLint aplica las configuraciones recomendadas de TypeScript, React Hooks y accesibilidad, con complejidad máxima 15; Ruff activa C901 con el mismo límite.
+- Gitleaks está configurado para revisar el árbol de trabajo y todas las ramas del historial, con excepción de la ruta local `.env`.
+- `npm.cmd run check` ejecutó las nueve comprobaciones: TypeScript pasó y ocho fallaron porque faltan las herramientas nuevas o sus dependencias de Python no se pudieron resolver. La ejecución de pruebas registró la misma causa para pytest y Playwright; Vitest indicó que falta `@vitest/coverage-v8`.
+- `npm.cmd run check:quick` omitió Playwright y confirmó que ejecuta solo Vitest y pytest como suites de prueba; las ocho comprobaciones no pasaron por los mismos bloqueos de dependencias.
+- La descarga desde `registry.npmjs.org` y `pypi.org` devolvió errores de socket EACCES/10013 incluso tras solicitar permisos elevados. `winget` tampoco está disponible. Por ello, `package-lock.json` y `uv.lock` aún no se regeneraron, no se midió cobertura ni se validaron lint, complejidad, ty o gitleaks; el cambio queda pendiente de disponer de esas herramientas.

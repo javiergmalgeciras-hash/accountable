@@ -1,6 +1,34 @@
-# Plan
+# Plan de Build — comprobaciones del harness
 
-1. Añadir `docs/STANDARDS.md` a las referencias de documentación de `AGENTS.md`.
-2. Añadir a `docs/REVIEW.md` una comprobación explícita de los cambios frente a los estándares y de las excepciones documentadas.
-3. Registrar el resultado documental en `docs/STATUS.md`.
-4. Revisar el diff para confirmar el alcance y que `docs/STANDARDS.md` no cambió.
+## Archivos que cambian
+
+- `package.json`, `package-lock.json` y `frontend/package.json`: dependencias y comandos npm.
+- `eslint.config.mjs`, `.prettierignore` y `frontend/vite.config.ts`: lint, formato y cobertura del frontend.
+- `pyproject.toml` y `uv.lock`: Ruff, ty y cobertura de pytest.
+- `.gitleaks.toml`: configuración predeterminada de detección con una excepción exacta para `.env`.
+- `scripts/run-checks.mjs` y `scripts/run-tests.mjs`: ejecución completa, acumulación de fallos y opción rápida sin E2E.
+- Código y pruebas frontend/backend: correcciones que indiquen las comprobaciones, sin desactivar reglas.
+- `AGENTS.md` y `docs/STATUS.md`: comandos y resultado verificado.
+
+## Orden de trabajo
+
+1. Añadir dependencias y configuraciones de ESLint, Prettier, Ruff, ty y cobertura, con complejidad máxima 15.
+2. Ejecutar formato, lint, tipos y cobertura por separado; corregir el código y añadir pruebas enfocadas donde la cobertura lo requiera.
+3. Implementar los runners para que `check` recopile el resultado de cada comprobación y `check:quick` omita únicamente Playwright.
+4. Configurar el escaneo de archivos actuales y del historial con gitleaks, exceptuando solo el archivo local `.env`.
+5. Documentar los comandos en `AGENTS.md` y registrar el resultado en `docs/STATUS.md`.
+6. Ejecutar `npm run check`, revisar el diff completo y dejar constancia de cualquier impedimento externo sin marcarlo como éxito.
+
+## Riesgos
+
+- El umbral del 80 % puede revelar funciones o ramas sin pruebas; se añaden pruebas que cubran comportamiento observable.
+- Las reglas recomendadas de Hooks y accesibilidad pueden encontrar problemas reales en los componentes; se corrigen las causas sin suprimir reglas.
+- La instalación de gitleaks es una herramienta del sistema indicada por el curso. El escaneo local excluye solo `.env`; el historial sigue sujeto al escaneo.
+- El runner debe funcionar en Windows, macOS y Linux, y conservar el orden serial de las suites existente.
+
+## Prueba
+
+- `npm run format` y después `npm run check`.
+- `npm run check:quick` para verificar el mismo conjunto sin Playwright.
+- Revisar que los informes frontend y backend muestren al menos 80 % de cobertura de líneas.
+- Comprobar que una falla individual haga terminar el runner con código distinto de cero, aunque las comprobaciones restantes se ejecuten.
