@@ -26,6 +26,13 @@ Este repositorio sigue el curso AI SDLC de Ed Donner. Se conserva su arquitectur
 - `npm run check:quick` ejecuta las mismas comprobaciones sin las pruebas end-to-end. `npm run format` aplica el formato de Prettier y Ruff.
 - En Windows PowerShell, verifica los cambios con `npm.cmd run check` desde la raíz del repositorio.
 - pytest fija `PILATES_TEST_NOW` para que los casos de fecha y hora usen datos repetibles; Playwright fija el mismo instante en el backend, el seed y el reloj del navegador.
+- `npm run test:hooks` prueba los manejadores de Codex sin leer archivos `.env`.
+
+## Hooks locales
+
+- `lefthook.yml` formatea los archivos preparados y después ejecuta lint, tipos y Gitleaks; no ejecuta pruebas. Con Lefthook instalado, `lefthook install` registra el hook en Git.
+- Codex admite hooks de proyecto. Copia `scripts/codex-hooks/hooks.template.json` a `.codex/hooks.json` y revisa/confía su definición desde `/hooks`; los cambios de hooks no confiables no se ejecutan.
+- El guardarraíl de `.env` cubre comandos de shell y cambios enviados mediante las herramientas de edición de Codex. Mantén además la denegación del sistema de archivos: los hooks no reemplazan ese control.
 
 ## Método y material del curso
 

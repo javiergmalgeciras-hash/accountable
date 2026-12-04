@@ -75,20 +75,20 @@ Sin cambios: aplicación local, sin deployment. Supabase Auth/Postgres y Render 
 
 La verificación automatizada más reciente terminó correctamente: `npm.cmd test` pasó Vitest (18/18), pytest (30/30) y Playwright (7/7).
 
-| ID | Requisito | Implementación | Evidencia escrita |
-|---|---|---|---|
-| RF-01 | Alta, consulta, edición y baja de alumnos; nombre obligatorio y único; teléfono opcional. | Implementado | Vitest, pytest y E2E de alta sin teléfono, búsqueda, edición y baja. |
-| RF-02 | Unicidad normalizada y referencias estables al editar el nombre. | Implementado | Vitest, pytest y E2E de cambio de nombre y grupos conservados. |
-| RF-03 | Búsqueda por nombre y asignación a grupos. | Implementado | pytest y E2E de búsqueda y asignaciones. |
+| ID    | Requisito                                                                                                                                                          | Implementación                                                                                                                             | Evidencia escrita                                                                                                                                                                                                           |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RF-01 | Alta, consulta, edición y baja de alumnos; nombre obligatorio y único; teléfono opcional.                                                                          | Implementado                                                                                                                               | Vitest, pytest y E2E de alta sin teléfono, búsqueda, edición y baja.                                                                                                                                                        |
+| RF-02 | Unicidad normalizada y referencias estables al editar el nombre.                                                                                                   | Implementado                                                                                                                               | Vitest, pytest y E2E de cambio de nombre y grupos conservados.                                                                                                                                                              |
+| RF-03 | Búsqueda por nombre y asignación a grupos.                                                                                                                         | Implementado                                                                                                                               | pytest y E2E de búsqueda y asignaciones.                                                                                                                                                                                    |
 | RF-04 | Grupos, niveles, modalidades y varios días semanales con hora y duración independientes, atajos, copia de horarios, resumen por intervalos, aforo y participantes. | Implementado y verificado con `npm.cmd test`. Los grupos migrados sin duración siguen siendo editables y mantienen esa duración pendiente. | Vitest cubre selección rápida, copia, resumen, validaciones, edición, horarios antiguos e intervalos. pytest y E2E cubren horarios por día, edición, sesiones reservadas y rollback cuando los cambios superarían el aforo. |
-| RF-05 | Consulta de sesiones, participantes, ausencias, recuperaciones, ocupación y plazas libres. | Implementado | Vitest y E2E en las vistas diaria y semanal. |
-| RF-06 | Ocupación calculada en backend sin superar el aforo. | Implementado | pytest de cambios de plazas y reservas concurrentes. |
-| RF-07 | Ausencia con 24 horas mínimas y liberación de plaza. | Implementado | pytest del límite exacto y rechazo; E2E válido y tardío. |
-| RF-08 | Recuperación anticipada compatible con plaza disponible. | Implementado | pytest y E2E desde ausencia futura. |
-| RF-09 | Plazo de siete días naturales, incluido el séptimo. | Implementado | pytest de los límites y E2E de la fecha inclusiva. |
-| RF-10 | Resumen antes de confirmar; sin cancelación desde la interfaz. | Implementado | E2E de confirmación y ausencia de acción de cancelación. |
-| RF-11 | Días no lectivos y sesiones habilitadas manualmente. | Implementado | pytest y E2E sin regla automática de recurrencias. |
-| RF-12 | Seed y vaciado locales con confirmación. | Implementado | pytest del requisito de confirmación; comandos locales pendientes de smoke test. |
+| RF-05 | Consulta de sesiones, participantes, ausencias, recuperaciones, ocupación y plazas libres.                                                                         | Implementado                                                                                                                               | Vitest y E2E en las vistas diaria y semanal.                                                                                                                                                                                |
+| RF-06 | Ocupación calculada en backend sin superar el aforo.                                                                                                               | Implementado                                                                                                                               | pytest de cambios de plazas y reservas concurrentes.                                                                                                                                                                        |
+| RF-07 | Ausencia con 24 horas mínimas y liberación de plaza.                                                                                                               | Implementado                                                                                                                               | pytest del límite exacto y rechazo; E2E válido y tardío.                                                                                                                                                                    |
+| RF-08 | Recuperación anticipada compatible con plaza disponible.                                                                                                           | Implementado                                                                                                                               | pytest y E2E desde ausencia futura.                                                                                                                                                                                         |
+| RF-09 | Plazo de siete días naturales, incluido el séptimo.                                                                                                                | Implementado                                                                                                                               | pytest de los límites y E2E de la fecha inclusiva.                                                                                                                                                                          |
+| RF-10 | Resumen antes de confirmar; sin cancelación desde la interfaz.                                                                                                     | Implementado                                                                                                                               | E2E de confirmación y ausencia de acción de cancelación.                                                                                                                                                                    |
+| RF-11 | Días no lectivos y sesiones habilitadas manualmente.                                                                                                               | Implementado                                                                                                                               | pytest y E2E sin regla automática de recurrencias.                                                                                                                                                                          |
+| RF-12 | Seed y vaciado locales con confirmación.                                                                                                                           | Implementado                                                                                                                               | pytest del requisito de confirmación; comandos locales pendientes de smoke test.                                                                                                                                            |
 
 ## Ejecución local
 
@@ -154,6 +154,7 @@ Verificación: `npm.cmd test` terminó con código 0. Vitest pasó 18/18 pruebas
 - Gitleaks no pudo ejecutarse: Windows devuelve `Acceso denegado` para `gitleaks.exe`, incluso en el intento elevado. La última salida comunicada por el usuario registró dos hallazgos potenciales en el árbol de trabajo y ninguno en el historial; en esta sesión no fue posible obtener RuleID, ruta y línea para distinguir credenciales reales de falsos positivos. No se determinó si hace falta rotar credenciales. `.gitleaks.toml` y sus reglas permanecen sin cambios. La caché `.cache` del repo es accesible; la caché global de `uv` no lo es y no se añadieron excepciones para ella.
 - `npm.cmd run check` ejecutó las comprobaciones unitarias (40/40 Vitest y 30/30 pytest) antes de la prueba final de estados de sesión, que quedó verificada por `check:quick` (43/43). Playwright no pudo iniciar su servidor Vite: esbuild devolvió `Cannot read directory "../../..": Acceso denegado` y no resolvió los módulos CJS de React. El problema se reprodujo al repetir el comando con acceso elevado; no llegaron a ejecutarse los recorridos E2E. La ejecución se interrumpió después de superar 120 segundos sin progreso y no se considera aprobada.
 - Pendiente de verificación local: ejecutar `npm.cmd run secrets:check:dir`, `npm.cmd run secrets:check:git` y `npm.cmd run check` desde PowerShell fuera de este entorno. Gitleaks está configurado con `--redact=100`; para revisar sus hallazgos deben compartirse solo RuleID, ruta y línea, nunca los valores.
+
 ## Exclusiones acotadas para Gitleaks — 2026-12-01
 
 - Se verificaron los dos hallazgos `generic-api-key` comunicados por el usuario. Ambos archivos pertenecen a SQLAlchemy 2.1.9 instalado en `.venv`; sus hashes coinciden con `RECORD` de esa distribución. La línea 321 de `mapped_collection.py` es una sentencia `return` dentro de `keyfunc_mapping`; la línea 247 de `unitofwork.py` es la definición de `get_attribute_history`. No contienen una credencial. Se clasifican como falsos positivos y no requieren rotación.
@@ -168,3 +169,110 @@ Verificación: `npm.cmd test` terminó con código 0. Vitest pasó 18/18 pruebas
 - La validación completa reportada desde PowerShell local pasó las nueve comprobaciones de `npm.cmd run check`, incluidas ambas revisiones de Gitleaks y las pruebas end-to-end de Playwright. Esto resuelve el bloqueo de inicio de `gitleaks.exe` descrito en la ejecución de este entorno.
 - Vitest pasó 43/43 pruebas con 88,05 % de cobertura de líneas; pytest pasó 30/30 con 87,19 %; Playwright pasó 7/7 pruebas end-to-end.
 - Gitleaks pasó tanto en el árbol de trabajo, con las exclusiones acotadas de directorios generados, como en el historial Git completo. No quedan verificaciones pendientes del harness según esos resultados.
+
+## Hooks del harness — 2026-12-02
+
+- Se añadió `lefthook.yml` con formato de archivos preparados (Prettier y Ruff), seguido en serie por lint, tipos y los dos escaneos de Gitleaks. No incluye pruebas.
+- Se prepararon los manejadores de Codex y la configuración JSON en `scripts/codex-hooks/`. `npm run test:hooks` pasó: bloquea archivos `.env` en solicitudes de parche y comandos de shell, permite archivos normales y `.env.example`, reenvía el fallo de `check:quick` y omite la segunda ejecución cuando `stop_hook_active` ya es verdadero.
+- Prettier `--check` pasó para los archivos nuevos, `AGENTS.md` y los documentos de intención/plan; `node --check` pasó en los scripts. ESLint, Ruff, TypeScript, ty y `ruff format --check` pasaron usando `.cache/uv-task` para la caché de uv. `git diff --check` no encontró errores de diff.
+- El hook pre-commit aún no está instalado ni se pudo validar con Lefthook: `npm.cmd install --save-dev lefthook@2.1.16` falló al acceder a `registry.npmjs.org` con `EACCES`, incluso tras el intento elevado. No se declaró a Lefthook en `package.json` ni `package-lock.json`, pues no se pudo instalar. La configuración requiere Lefthook 2.1.16 o posterior y queda pendiente su validación con el ejecutable.
+- Codex admite `Stop` y `PreToolUse`, pero la ACL de Windows en `.codex` denegó crear `.codex/hooks.json`; el intento elevado no llegó a iniciar el proceso. Por eso la configuración está como plantilla y esos hooks todavía no se activan en Codex. Una vez habilitada la escritura, debe copiarse la plantilla a `.codex/hooks.json` y revisarse/confiarse desde `/hooks`.
+- Se ejecutó el manejador `Stop` directamente contra el `check:quick` real. Devolvió la decisión JSON de continuación prevista con el detalle del fallo: 3/9 comprobaciones fallaron por acceso denegado a Gitleaks y al caché de pytest en este sandbox. Este resultado no sustituye la verificación local completa de 9/9 comunicada anteriormente.
+
+## Integración real de hooks — 2026-12-02
+
+- Esta comprobación actualiza el estado de instalación de la sesión inicial: después de ella quedaron instalados Lefthook y los dos eventos de Codex.
+- **Git pre-commit / Lefthook:** `lefthook@2.1.16` y `.git/hooks/pre-commit` están instalados. `git hook run pre-commit` terminó con código 0, pero Lefthook omitió sus seis tareas al no haber archivos preparados. Intenté preparar un archivo de prueba temporal en `.cache`; el sandbox denegó la creación de `.git/index.lock`. Retiré el archivo y comprobé que no quedó ni archivo de prueba ni lock. La ejecución de las tareas del hook queda pendiente de repetirse en PowerShell local.
+- **Codex `PreToolUse`:** integración confirmada. El hook bloqueó `Write-Output '.env'`, una orden inocua que solo imprimía el nombre protegido. No se abrió ni modificó ningún archivo `.env`.
+- **Codex `Stop`:** el manejador configurado se ejecutó con `stop_hook_active: false` y lanzó el `npm run check:quick` real. Devolvió `decision: block`: fallaron 3/9 comprobaciones. Gitleaks devolvió `Acceso denegado` tanto para el árbol de trabajo como para el historial; pytest no pudo crear/listar su caché dentro del sandbox y reportó 30 errores, con cobertura parcial de 29,5 %. No se considera aprobada esta ejecución del hook.
+- Para disparar localmente el pre-commit con archivos preparados, desde PowerShell en la raíz:
+
+  ```powershell
+  $ErrorActionPreference = 'Stop'
+  $probe = '.cache/lefthook-integration-probe-20261202.txt'
+  if (Test-Path -LiteralPath $probe) { throw 'El archivo de prueba ya existe.' }
+  $hookExit = 1
+  try {
+    Set-Content -LiteralPath $probe -Value 'Temporary Lefthook integration probe.' -NoNewline
+    git add -f -- $probe
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo preparar el archivo temporal.' }
+    git hook run pre-commit
+    $hookExit = $LASTEXITCODE
+  } finally {
+    git restore --staged -- $probe
+    if (Test-Path -LiteralPath $probe) { Remove-Item -LiteralPath $probe -Force }
+  }
+  if ($hookExit -ne 0) { exit $hookExit }
+  ```
+
+- Para repetir la comprobación rápida fuera del sandbox, ejecutar `npm.cmd run check:quick` desde PowerShell en la raíz. Si pytest no puede usar su caché predeterminada, configurar primero `$env:PYTEST_ADDOPTS = '--basetemp=.cache/pytest-hooks-20261202 -p no:cacheprovider'`. No se deben omitir comprobaciones ni cambiar sus reglas para resolver errores de permisos.
+
+## Validación local y alcance del formateador — 2026-12-02
+
+- Según la salida local compartida, `npm.cmd exec -- lefthook run pre-commit --all-files` terminó correctamente en 23,23 s: pasaron las seis tareas, incluidos Gitleaks para el árbol de trabajo y para el historial de 191 commits. El pre-commit no ejecutó pruebas.
+- La comprobación local separada `npm.cmd run check:quick` pasó 9/9; Vitest pasó 43/43 y pytest 30/30.
+- `--all-files` también formateó y preparó archivos que estaban limpios antes de la prueba: `.agents/skills/{brand,frontend-design}/SKILL.md`, materiales bajo `course/`, `docs/STANDARDS.md`, `docs/TECH_STACK.md`, `docs/spec.md`, `docs/mockups/*.html` y `e2e/pilates.spec.ts`. Eran cambios de formato, sin cambios de contenido pretendidos. La restauración selectiva volvió a quedar bloqueada el 2026-12-04 porque Windows denegó crear `.git/index.lock`, incluso con el permiso elevado; ejecutar el bloque de restauración desde PowerShell local con acceso de escritura al índice. `docs/STATUS.md` y los documentos de `docs/changes/harness/` ya tenían trabajo previo y se conservan; deben volver al estado sin preparar que tenían antes de la prueba.
+- Se ajustó `lefthook.yml`: `glob_matcher` está en la raíz de la configuración y el job de formato excluye `course/**`, `.agents/skills/**`, `docs/mockups/**`, `docs/spec.md` y `e2e/**`. `npm.cmd exec -- lefthook validate` se repetirá tras ampliar estas exclusiones. Lint, tipos y ambos escaneos Gitleaks no cambiaron; las exclusiones solo afectan el formateo.
+- **Limitación de Codex `Stop`:** el manejador ejecutado en el sandbox todavía recibe errores de permisos al lanzar Gitleaks y pytest no puede usar la caché; esa ejecución devolvió `block` con 3/9 comprobaciones fallidas. El resultado local exitoso de `check:quick` no elimina esa limitación del sandbox.
+
+  ```powershell
+  $ErrorActionPreference = 'Stop'
+  $formatOnly = @(
+    '.agents/skills/brand/SKILL.md'
+    '.agents/skills/frontend-design/SKILL.md'
+    'course/cheap_llm_instructions/week1day3.md'
+    'course/cheap_llm_instructions/week1day4.md'
+    'course/cheap_llm_instructions/week1day5.md'
+    'course/cheap_llm_instructions/week2day5.md'
+    'course/coding_agents/antigravity.md'
+    'course/coding_agents/claude_code.md'
+    'course/coding_agents/codex.md'
+    'course/coding_agents/cursor.md'
+    'course/coding_agents/github_copilot.md'
+    'course/coding_agents/opencode.md'
+    'course/coding_agents/pi.md'
+    'course/for_agents/AGENT_COURSE_GUIDE.md'
+    'course/instructions/week1day4.md'
+    'course/instructions/week1day5.md'
+    'course/instructions/week2day2.md'
+    'course/instructions/week2day3.md'
+    'course/instructions/week2day4.md'
+    'course/instructions/week2day5.md'
+    'docs/STANDARDS.md'
+    'docs/TECH_STACK.md'
+    'docs/spec.md'
+    'docs/mockups/agenda-dia.html'
+    'docs/mockups/alumnos.html'
+    'docs/mockups/ausencias-recuperaciones.html'
+    'docs/mockups/calendario.html'
+    'docs/mockups/grupos.html'
+    'docs/mockups/index.html'
+    'docs/mockups/plazas.html'
+    'docs/mockups/semana.html'
+    'e2e/pilates.spec.ts'
+  )
+  git restore --source=HEAD --staged --worktree -- $formatOnly
+  if ($LASTEXITCODE -ne 0) { throw 'No se pudieron restaurar los archivos de formato.' }
+  git restore --staged -- docs/STATUS.md docs/changes/harness/intent.md docs/changes/harness/plan.md
+  if ($LASTEXITCODE -ne 0) { throw 'No se pudo devolver el trabajo previo al estado sin preparar.' }
+  ```
+
+## Selección portátil de Gitleaks — 2026-12-04
+
+- `scripts/run-gitleaks.mjs` prefiere `.cache/tools/gitleaks.exe` en Windows y `.cache/tools/gitleaks` en macOS/Linux cuando el ejecutable local está disponible. Si falta, usa `gitleaks.exe` o `gitleaks` desde `PATH`, según la plataforma.
+- Los scripts `secrets:check:dir` y `secrets:check:git` conservan sus argumentos, configuraciones y códigos de salida: el árbol mantiene las exclusiones existentes de `.gitleaks.dir.toml`; el historial sigue usando `.gitleaks.toml` y `--log-opts=--all`. La regla ya existente `.cache/` de `.gitignore` excluye el binario local de Git.
+- Verificación en la sandbox con Gitleaks 8.30.1: `npm.cmd run secrets:check:dir` terminó con código 0 y no encontró secretos, aunque informó `permission denied` al recorrer `.pytest_cache`; no se añadió una exclusión nueva. `npm.cmd run secrets:check:git` terminó con código 0, revisó 191 commits y no encontró secretos.
+
+## Rutas portátiles de pytest en la sandbox — 2026-12-04
+
+- `pyproject.toml` configura `--basetemp=.cache/pytest-tmp` para los temporales y `cache_dir = ".cache/pytest-cache"` para la caché. Las rutas son relativas a la raíz del repositorio al ejecutar el comando de proyecto y quedan bajo `.cache/`, ya ignorado por Git.
+- `npm.cmd run test:backend` pasó dentro de la sandbox: 30/30 pruebas, 87,19 % de cobertura frente al mínimo de 80 % y código de salida 0. No hubo errores de permisos. Persisten 36 advertencias deprecadas de Starlette/httpx y Alembic, sin afectar el resultado.
+- Tras el error de permisos comunicado por el hook al escribir en `.cache/pytest-cache/v/cache`, repetí `npm.cmd run test:backend` y `npm.cmd run check:quick` con la misma configuración. Pasaron 30/30 pruebas backend y las 9/9 comprobaciones, sin errores de permisos de pytest. No se modificaron ACL ni se ampliaron permisos; el error no se reprodujo.
+
+## Aislamiento de ejecuciones pytest — 2026-12-04
+
+- `npm run test:backend` usa `scripts/run-pytest.mjs`. Cada ejecución crea atómicamente un directorio distinto `.cache/pytest-run-*`, pasa un subdirectorio a `--basetemp` y guarda el archivo de cobertura en esa misma carpeta mediante `COVERAGE_FILE`. El runner limpia únicamente su carpeta generada al terminar; si el proceso se interrumpe o la limpieza no está permitida, puede quedar una carpeta ignorada que nunca se reutiliza.
+- `pyproject.toml` desactiva el proveedor con `-p no:cacheprovider`. Se conserva `--cov-fail-under=80`, todas las pruebas y los informes existentes. Los datos de cobertura quedan aislados entre ejecuciones concurrentes.
+- Tres ejecuciones consecutivas de `npm.cmd run check:quick` pasaron 9/9. Cada una pasó Vitest 43/43 y pytest 30/30 con 87,19 % de cobertura. Las tres usaron directorios temporales únicos; no hubo errores de permisos de pytest. La huella del `.coverage` preexistente no cambió y no quedaron directorios `pytest-run-*` tras las ejecuciones.
+- Se invocó el handler configurado de `Stop` con `stop_hook_active: false`; el flujo real de Windows (`cmd.exe` → `npm.cmd run check:quick`) terminó con código 0.
+- Limitación restante: el escaneo de Gitleaks del árbol aún avisa que no puede leer un `.pytest_cache` antiguo, pero termina con código 0 y no encuentra secretos. No se modificaron sus reglas ni exclusiones. Las carpetas fijas de pytest de ejecuciones anteriores permanecen intactas y ya no se usan.

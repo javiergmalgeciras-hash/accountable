@@ -1,0 +1,35 @@
+min_version: 2.1.16
+no_tty: true
+glob_matcher: doublestar
+
+pre-commit:
+  parallel: false
+  jobs:
+    - name: format-frontend-and-config
+      run: npm exec -- prettier --write --ignore-unknown {staged_files}
+      glob:
+        - '**/*.{js,jsx,ts,tsx,json,jsonc,css,scss,html,md,mdx,yml,yaml}'
+      exclude:
+        - 'course/**'
+        - '.agents/skills/**'
+        - 'docs/mockups/**'
+        - 'docs/spec.md'
+        - 'e2e/**'
+      stage_fixed: true
+
+    - name: format-backend
+      run: uv run ruff format {staged_files}
+      glob: 'backend/**/*.py'
+      stage_fixed: true
+
+    - name: lint
+      run: npm run lint:frontend && npm run lint:backend
+
+    - name: types
+      run: npm run typecheck:frontend && npm run typecheck:backend
+
+    - name: gitleaks-working-tree
+      run: npm run secrets:check:dir
+
+    - name: gitleaks-git-history
+      run: npm run secrets:check:git

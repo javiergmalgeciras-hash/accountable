@@ -7,6 +7,8 @@
 - `pyproject.toml` y `uv.lock`: Ruff, ty y cobertura de pytest.
 - `.gitleaks.toml` y `.gitleaks.dir.toml`: ambos conservan las reglas predeterminadas y la excepción exacta `.env`; solo el escaneo del árbol de trabajo excluye `.venv`, `node_modules` y `.cache`.
 - `scripts/run-checks.mjs` y `scripts/run-tests.mjs`: ejecución completa, acumulación de fallos y opción rápida sin E2E.
+- `lefthook.yml`: formato de archivos preparados, seguido de lint, tipos y escaneos de secretos; sin pruebas.
+- `.codex/hooks.json` y `scripts/codex-hooks/`: revisión de `.env` y `check:quick` de fin de turno, con pruebas automatizadas del comportamiento.
 - Código y pruebas frontend/backend: correcciones que indiquen las comprobaciones, sin desactivar reglas.
 - `AGENTS.md` y `docs/STATUS.md`: comandos y resultado verificado.
 
@@ -18,6 +20,7 @@
 4. Configurar el escaneo del árbol con `.gitleaks.dir.toml` y el historial con `.gitleaks.toml`; limitar las exclusiones de directorios generados al escaneo del árbol.
 5. Documentar los comandos en `AGENTS.md` y registrar el resultado en `docs/STATUS.md`.
 6. Ejecutar `npm run check`, revisar el diff completo y dejar constancia de cualquier impedimento externo sin marcarlo como éxito.
+7. Verificar el pre-commit con Lefthook y probar los hooks del agente para archivos permitidos/protegidos, resultado satisfactorio, fallo de `check:quick` y la salida tras una continuación.
 
 ## Riesgos
 

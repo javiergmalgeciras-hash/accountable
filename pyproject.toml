@@ -22,7 +22,7 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["backend/tests"]
 pythonpath = ["."]
-addopts = "-ra --cov=backend.app --cov-report=term-missing --cov-fail-under=80"
+addopts = "-ra --cov=backend.app --cov-report=term-missing --cov-fail-under=80 -p no:cacheprovider"
 
 [tool.ruff]
 target-version = "py312"

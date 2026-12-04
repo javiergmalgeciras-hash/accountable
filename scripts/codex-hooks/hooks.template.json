@@ -1,0 +1,31 @@
+{
+  "description": "Project quality and secret-file safeguards for Codex.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|apply_patch|Edit|Write)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/codex-hooks/block-env-edit.mjs",
+            "commandWindows": "node scripts/codex-hooks/block-env-edit.mjs",
+            "statusMessage": "Checking for protected .env paths"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/codex-hooks/check-quick-on-stop.mjs",
+            "commandWindows": "node scripts/codex-hooks/check-quick-on-stop.mjs",
+            "timeout": 900,
+            "statusMessage": "Running quick quality checks"
+          }
+        ]
+      }
+    ]
+  }
+}
