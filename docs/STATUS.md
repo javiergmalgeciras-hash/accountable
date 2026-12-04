@@ -1,5 +1,13 @@
 # Estado del proyecto
 
+## CI de GitHub Actions — 2026-12-04
+
+- Se añadió `.github/workflows/ci.yml` con un único job `check` para cada push a cualquier rama (`**`). El checkout trae el historial completo y no conserva credenciales del checkout.
+- Gitleaks 8.30.1 se descarga con suma SHA-256 verificada y ejecuta primero los escaneos existentes del árbol de trabajo y del historial. Si alguno detecta un secreto, el job termina antes de instalar Node o uv.
+- Después se instala Node.js 26 y `uv` mediante `astral-sh/setup-uv@v10.4.2` (versión completa de la acción), configurado para instalar la versión más reciente de uv. `npm ci` y `uv sync --locked` preparan las dependencias; `npm run check` ejecuta la verificación completa.
+- Playwright ya usa el canal `chrome` del runner; la configuración genera el informe HTML en CI y el workflow intenta subir `playwright-report/` cuando falla el job. Si el fallo ocurre antes de Playwright, no habrá informe para subir.
+- No se añadieron secretos. Prettier validó el YAML del workflow; Playwright cargó la configuración en modo CI y descubrió los siete recorridos sin ejecutarlos; `git diff --check` pasó. `actionlint` no está instalado y no se ejecutó el workflow en un runner de GitHub desde esta sesión.
+
 ## Ahora
 
 - **Aplicación:** MVP local de Belén Pilates implementado según `docs/changes/mvp/plan.md`, con React/Vite/TypeScript, FastAPI, SQLite, Alembic, datos ficticios y cinco áreas de gestión. La agenda predeterminada es **Agenda del día**, con vista semanal.
