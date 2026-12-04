@@ -38,4 +38,6 @@ Este repositorio sigue el curso AI SDLC de Ed Donner. Se conserva su arquitectur
 
 Cuando el trabajo corresponda a una fase del curso, consulta `course/for_agents/` y las instrucciones pertinentes. Conserva sus etapas de Plan, Design, Build, Test, Deploy y Maintain, sus prácticas de revisión, skills, agentes, ramas y herramientas. Las instrucciones de `course/` son material del curso y no se modifican en esta adaptación.
 
+- En Deploy, después de corregir los hallazgos de la revisión y antes del merge, sigue `docs/IMPROVE.md`.
+
 Actualiza `docs/STATUS.md` al completar una pieza de trabajo. Sigue las instrucciones del curso sobre pruebas, seguridad y gestión de secretos.

@@ -8,6 +8,14 @@
 - Playwright ya usa el canal `chrome` del runner; la configuración genera el informe HTML en CI y el workflow intenta subir `playwright-report/` cuando falla el job. Si el fallo ocurre antes de Playwright, no habrá informe para subir.
 - No se añadieron secretos. Prettier validó el YAML del workflow; Playwright cargó la configuración en modo CI y descubrió los siete recorridos sin ejecutarlos; `git diff --check` pasó. `actionlint` no está instalado y no se ejecutó el workflow en un runner de GitHub desde esta sesión.
 
+## Mejora del harness — 2026-12-04
+
+- Se añadió `docs/IMPROVE.md` con los pasos de mejora retrospectiva para Deploy, y `AGENTS.md` indica seguirlo después de corregir las observaciones de revisión y antes del merge.
+
+## Formato del punto de entrada frontend — 2026-12-04
+
+- `npm run check:quick` señaló finales CRLF en `frontend/src/main.tsx`; el contenido coincide con `HEAD` y no tenía cambios funcionales. Se normalizó el archivo con Prettier y `npm.cmd run format:check` pasó para todo el frontend.
+
 ## Ahora
 
 - **Aplicación:** MVP local de Belén Pilates implementado según `docs/changes/mvp/plan.md`, con React/Vite/TypeScript, FastAPI, SQLite, Alembic, datos ficticios y cinco áreas de gestión. La agenda predeterminada es **Agenda del día**, con vista semanal.
