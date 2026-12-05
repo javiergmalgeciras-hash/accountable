@@ -14,6 +14,9 @@ export default defineConfig({
     fs: { allow: [repositoryRoot] },
     proxy: { '/api': apiOrigin },
   },
+  preview: {
+    proxy: { '/api': apiOrigin },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],

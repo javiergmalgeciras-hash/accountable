@@ -32,6 +32,7 @@ test('modo oscuro se alterna, persiste tras recargar y captura Agenda en ambos m
   await expect(
     page.getByRole('heading', { name: 'Sesiones de hoy' }),
   ).toBeVisible();
+  await expect(page.getByText('08:00').first()).toBeVisible();
   await page.screenshot({
     path: 'docs/changes/dark-mode/agenda-light.png',
     fullPage: true,
@@ -61,6 +62,7 @@ test('modo oscuro se alterna, persiste tras recargar y captura Agenda en ambos m
   await expect(
     page.getByRole('heading', { name: 'Sesiones de hoy' }),
   ).toBeVisible();
+  await expect(page.getByText('08:00').first()).toBeVisible();
   await page.screenshot({
     path: 'docs/changes/dark-mode/agenda-dark.png',
     fullPage: true,

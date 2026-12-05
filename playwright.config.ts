@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 import { TEST_NOW } from './e2e/clock';
 
+const reuseManagedServers = process.env.PILATES_E2E_MANAGED === '1';
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: false,
@@ -22,9 +24,9 @@ export default defineConfig({
   webServer: [
     {
       command:
-        'npm run e2e:prepare && uv run uvicorn backend.app.main:app --host 127.0.0.1 --port 8001',
+        'uv run uvicorn backend.app.main:app --host 127.0.0.1 --port 8001',
       url: 'http://127.0.0.1:8001/api/health',
-      reuseExistingServer: false,
+      reuseExistingServer: reuseManagedServers,
       timeout: 120_000,
       env: {
         PILATES_DATABASE_URL: 'sqlite:///./data/playwright.sqlite',
@@ -33,9 +35,10 @@ export default defineConfig({
     },
     {
       command:
-        'npm run dev --workspace frontend -- --host 127.0.0.1 --port 5174',
+        'node ../node_modules/vite/bin/vite.js preview --configLoader runner --host 127.0.0.1 --port 5174 --strictPort',
+      cwd: 'frontend',
       url: 'http://127.0.0.1:5174',
-      reuseExistingServer: false,
+      reuseExistingServer: reuseManagedServers,
       timeout: 120_000,
       env: { PILATES_API_ORIGIN: 'http://127.0.0.1:8001' },
     },
