@@ -1,5 +1,10 @@
 # Estado del proyecto
 
+## Plan de modo oscuro — 2026-12-05
+
+- Se concretó la intención del cambio: las capturas de ambos modos cubrirán Agenda/Inicio (dashboard); se omitió la pantalla pipeline según la aclaración del usuario.
+- En esta fase solo se actualizó la intención. No se modificó código ni se ejecutaron pruebas. La especificación se actualizará en Design y el plan técnico se escribirá en Build.
+
 ## CI de GitHub Actions — 2026-12-04
 
 - Se añadió `.github/workflows/ci.yml` con un único job `check` para cada push a cualquier rama (`**`). El checkout trae el historial completo y no conserva credenciales del checkout.
