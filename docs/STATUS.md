@@ -1,5 +1,16 @@
 # Estado del proyecto
 
+## Ideas for later
+
+- **Grupos puntuales:** añadir una casilla «Puntual» en días y horarios; al activarla, permitir elegir una sola fecha y distinguir visualmente el grupo en el calendario con un tramado sutil u otro indicador adecuado.
+- **Duración de grupos recurrentes:** permitir especificar durante cuántas semanas se impartirá un grupo recurrente.
+- **Visualización de festivos:** distinguir visualmente en la agenda los días festivos de los días normales con un tramado sutil u otro indicador, sin impedir programar clases en esas fechas.
+- **Acción rápida de ausencia:** retirar «Registrar una ausencia» de las acciones rápidas de la agenda diaria porque no funciona, conservando el registro de ausencias en las demás partes de la aplicación.
+
+## Verificación tras Stop hook — 2026-12-05
+
+- Prettier se aplicó a los cuatro archivos del frontend señalados por el hook; después, `npm.cmd run check:quick` pasó las 10 comprobaciones, con Vitest 46/46 (87,79 % de cobertura de líneas) y pytest 30/30 (87,19 %). El modo rápido no ejecuta Playwright E2E.
+
 ## Implementación de modo oscuro — 2026-12-05
 
 - `frontend/src/styles.css` centraliza los colores en tokens. `--primary-hover` conserva en modo claro el azul existente (`#295178`, 8,26:1 con texto blanco) y usa ese azul Regimental profundo en modo oscuro; el contraste de los botones primarios es 5,67:1 en reposo y 7,36:1 al pasar el cursor en modo oscuro. El foco usa el acento oscuro con 6,55:1 sobre superficies.
