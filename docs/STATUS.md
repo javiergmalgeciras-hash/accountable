@@ -1,5 +1,13 @@
 # Estado del proyecto
 
+## Implementación de modo oscuro — 2026-12-05
+
+- `frontend/src/styles.css` centraliza los colores claros existentes en tokens y define los tokens oscuros de `docs/spec.md`. `frontend/src/App.tsx` aplica el tema antes del repintado, lo guarda en `localStorage` y ofrece un control compartido en las cinco áreas.
+- Se añadieron pruebas unitarias para el modo claro inicial, la restauración y alternancia del modo oscuro, la persistencia y el control compartido; también se añadió el recorrido E2E con persistencia tras recargar. Se guardaron `docs/changes/dark-mode/agenda-light.png` y `docs/changes/dark-mode/agenda-dark.png`.
+- Pasaron `npm.cmd run format:check`, `npm.cmd run lint:frontend`, `npm.cmd run typecheck:frontend`, `npm.cmd run build --workspace frontend`, Vitest (46/46, 87,79 % de cobertura de líneas), pytest (30/30, 87,19 % de cobertura) y los escaneos de Gitleaks del árbol y del historial.
+- `npm.cmd run check` no terminó correctamente: Playwright no pudo iniciar el servidor Vite porque esbuild recibió `Acceso denegado` al leer `../../..` y no resolvió los módulos CJS de React. Las suites frontend y backend anteriores a E2E sí pasaron. Con un servidor temporal que sirve el bundle de producción, los ocho recorridos de Playwright, incluido el nuevo caso de tema, informaron éxito; el proceso quedó bloqueado al cerrar los servidores en Windows y se interrumpió, así que esa ejecución no tuvo código de salida 0.
+- Se revisaron visualmente las dos capturas y ambas muestran Agenda con la paleta correspondiente. No se modificó `.codex/config.toml` ni se crearon commits.
+
 ## Plan de modo oscuro — 2026-12-05
 
 - Se concretó la intención del cambio: las capturas de ambos modos cubrirán Agenda/Inicio (dashboard); se omitió la pantalla pipeline según la aclaración del usuario.

@@ -11,6 +11,7 @@ import App from './App';
 import type { Student } from './types';
 
 const apiMock = vi.hoisted(() => ({ students: vi.fn() }));
+const themeStorageKey = 'belen-pilates-theme';
 
 vi.mock('./api/client', () => ({ api: apiMock }));
 vi.mock('./pages/AgendaPage', () => ({
@@ -39,10 +40,84 @@ const student: Student = {
   groupIds: [],
 };
 
+function installLocalStorage(): void {
+  const values = new Map<string, string>();
+  const storage: Storage = {
+    get length() {
+      return values.size;
+    },
+    clear: () => values.clear(),
+    getItem: (key) => values.get(key) ?? null,
+    key: (index) => Array.from(values.keys())[index] ?? null,
+    removeItem: (key) => values.delete(key),
+    setItem: (key, value) => values.set(key, String(value)),
+  };
+
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    value: storage,
+  });
+}
+
 describe('navegación y búsqueda global', () => {
   beforeEach(() => {
     apiMock.students.mockReset();
     apiMock.students.mockResolvedValue([student]);
+    installLocalStorage();
+    document.documentElement.removeAttribute('data-theme');
+  });
+
+  it('inicia en modo claro y persiste el cambio manual de apariencia', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const toggle = screen.getByRole('button', { name: 'Modo oscuro' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+    expect(window.localStorage.getItem(themeStorageKey)).toBe('light');
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    expect(window.localStorage.getItem(themeStorageKey)).toBe('dark');
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+    expect(window.localStorage.getItem(themeStorageKey)).toBe('light');
+  });
+
+  it('restaura el modo oscuro y mantiene el control en todas las áreas', async () => {
+    const user = userEvent.setup();
+    window.localStorage.setItem(themeStorageKey, 'dark');
+    render(<App />);
+
+    const nav = screen.getByRole('navigation', {
+      name: 'Navegación principal',
+    });
+    const toggle = screen.getByRole('button', { name: 'Modo oscuro' });
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+    for (const label of [
+      'Alumnos',
+      'Grupos y horarios',
+      'Ausencias y recuperaciones',
+      'Calendario del centro',
+      'Agenda',
+    ]) {
+      await user.click(within(nav).getByRole('button', { name: label }));
+      expect(toggle).toBeVisible();
+      expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    }
+  });
+
+  it('usa modo claro ante una preferencia desconocida', () => {
+    window.localStorage.setItem(themeStorageKey, 'system');
+    render(<App />);
+
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+    expect(window.localStorage.getItem(themeStorageKey)).toBe('light');
   });
 
   it('abre Agenda al iniciar y permite navegar por las áreas del centro', async () => {
