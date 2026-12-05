@@ -9,6 +9,7 @@
 - Se redujeron los falsos positivos de `PreToolUse` con una única excepción segura para la salida aislada de una cadena literal (`Write-Output`/`echo`). El detector reconoce rutas literales y formas estáticas comunes con clases de caracteres, concatenación de cadenas y escapes octales/hexadecimales; no interpreta cualquier expansión posible del shell. La denegación del sistema de archivos sigue siendo el control efectivo. Las pruebas cubren salida inocua, lecturas/escrituras reales y las evasiones reproducibles; `npm run test:hooks` se integró en `npm run check` y `npm run check:quick`.
 - Las revisiones sucesivas hallaron y corrigieron bypasses mediante globs escapados y rutas construidas; la versión actual incluye regresiones aisladas para esos casos. La revisión final frente a `main` no encontró hallazgos importantes. Tras la reversión manual, `.codex/config.toml` coincide exactamente con `main`; la diferencia de ese archivo respecto a `HEAD` elimina la sección no planeada `browser_tabs`. Se conservan las demás reglas de permisos y seguridad.
 - Se revisaron visualmente las dos capturas y ambas muestran Agenda con la paleta correspondiente. No se crearon commits.
+- La retrospectiva de Deploy añadió a `docs/IMPROVE.md` dos pautas para cambios visuales: comprobar contraste en reposo, hover y foco mediante estilos renderizados, y mantener Playwright sobre el build de producción con ciclo de procesos controlado en Windows.
 
 ## Plan de modo oscuro — 2026-12-05
 
