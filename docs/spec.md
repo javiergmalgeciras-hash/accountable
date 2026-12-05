@@ -1,6 +1,6 @@
 # Especificación del producto — Belén Pilates
 
-**Estado:** MVP local implementado. La verificación más reciente del proyecto está registrada en `docs/STATUS.md`.
+**Estado:** MVP local implementado. Esta rama especifica el producto objetivo tras incorporar modo oscuro. La verificación más reciente del proyecto está registrada en `docs/STATUS.md`.
 
 ## Problema
 
@@ -13,6 +13,8 @@ Los alumnos comunican sus solicitudes por los canales habituales. La administrad
 Belén Pilates es una aplicación de gestión para que la administradora mantenga alumnos, grupos, horarios, sesiones y días no lectivos; consulte la ocupación; registre ausencias; y reserve recuperaciones compatibles. El MVP funciona localmente y ofrece cinco áreas: Agenda, Alumnos, Grupos y horarios, Ausencias y recuperaciones, y Calendario del centro.
 
 La aplicación de desarrollo utiliza React, TypeScript y Vite en el frontend, una API JSON con FastAPI, SQLite local con SQLAlchemy Core y migraciones Alembic. Incluye datos ficticios y pruebas con Vitest, pytest y Playwright. La agenda diaria es la vista inicial y también existe una vista semanal.
+
+La interfaz ofrece modo claro y modo oscuro para la administradora. Si no hay una preferencia guardada, se inicia en modo claro. La selección se conserva al recargar la aplicación y no sigue automáticamente la preferencia del sistema operativo.
 
 La aplicación está pensada para una administradora. El desarrollo local conserva el flujo simulado previsto por el curso. Supabase Auth/Postgres, RLS y Render corresponden a una fase posterior; cuando se incorpore autenticación, habrá una cuenta de administradora, sin registro público ni cuentas de alumnos. OpenRouter pertenece al capstone y no forma parte del MVP.
 
@@ -31,10 +33,11 @@ El producto incluye:
 - Gestión de días no lectivos y habilitación manual de sesiones en ellos.
 - Datos ficticios para desarrollo y demostración.
 - Interfaz en español, mobile-first y con identidad Regimental Blue.
+- Alternancia entre modo claro y oscuro en todas las páginas y áreas de la aplicación, con la preferencia visual recordada al recargar.
 
 No se recopilan correos electrónicos, domicilios, fechas de nacimiento ni información médica. Nombre y teléfono son datos personales; antes de utilizar datos reales deben revisarse las medidas de protección y conservación aplicables.
 
-Quedan fuera del MVP: acceso de alumnos, registro público, varias cuentas funcionales del centro, exportación JSON semanal, correo, copias en Drive, PWA, instalación, operación sin conexión, modo oscuro y asistente de IA. La exportación JSON puede reevaluarse después del MVP. El diseño adaptable a móvil no requiere instalación ni funcionamiento sin conexión.
+Quedan fuera del MVP: acceso de alumnos, registro público, varias cuentas funcionales del centro, exportación JSON semanal, correo, copias en Drive, PWA, instalación, operación sin conexión, sincronización automática con el modo del dispositivo y asistente de IA. La exportación JSON puede reevaluarse después del MVP. El diseño adaptable a móvil no requiere instalación ni funcionamiento sin conexión.
 
 ## 2. Requisitos funcionales
 
@@ -52,6 +55,7 @@ Quedan fuera del MVP: acceso de alumnos, registro público, varias cuentas funci
 | RF-10 | Antes de confirmar una recuperación, la aplicación muestra un resumen. Una recuperación confirmada no ofrece una acción de cancelación desde la interfaz. Las correcciones administrativas siguen pendientes de definición. |
 | RF-11 | La administradora puede marcar fechas como festivas o no lectivas y habilitar sesiones en ellas. La conducta predeterminada de las recurrencias en festivos sigue pendiente de decisión. |
 | RF-12 | El entorno local permite iniciar la aplicación con datos ficticios y reponerlos o vaciar la base mediante comandos que requieren confirmación. |
+| RF-13 | La administradora puede alternar entre modo claro y oscuro desde todas las páginas y áreas. Si no existe una preferencia guardada, se usa el modo claro; la selección se conserva al recargar y no depende del modo del dispositivo. |
 
 ## 3. Reglas de negocio
 
@@ -106,6 +110,10 @@ Desde una ausencia elegible, la administradora busca sesiones con plaza, nivel y
 
 La administradora marca fechas festivas o no lectivas y puede habilitar sesiones en ellas. La aplicación muestra etiquetas textuales para las fechas y sesiones; la conducta automática de las recurrencias en festivos sigue pendiente.
 
+### Apariencia
+
+En todas las páginas y áreas de la aplicación, la administradora puede alternar entre modo claro y modo oscuro. El modo claro es el predeterminado cuando aún no existe una selección guardada; después, la aplicación recuerda el último modo elegido al recargarse. La aplicación no sincroniza la apariencia con el ajuste del sistema operativo. El modo elegido solo cambia la presentación y no modifica los datos ni las reglas de gestión.
+
 ## 6. Interfaz y accesibilidad
 
 La navegación principal contiene cinco áreas:
@@ -118,15 +126,38 @@ La navegación principal contiene cinco áreas:
 
 En móvil se prioriza una columna con controles táctiles cómodos; en pantallas anchas la agenda puede mostrar calendario y detalle sin ocultar acciones operativas. La fecha, hora y grupo aparecen primero. La ocupación y las plazas se indican con números y texto. Los estados de disponibilidad, clase completa, ausencia y recuperación no dependen solo del color.
 
-La identidad de Belén Pilates utiliza el símbolo azul y rojo de `assets/brand/logo.webp`, fondo cálido `#F5F1F0`, superficies blancas `#FFFFFF`, texto `#252525`, bordes `#D7D9DB` y tonos Regimental Blue (`#426282`, `#295178`, `#5C7998`). Se usa tipografía del sistema y una presentación clara, con tarjetas redondeadas y sombras discretas.
+El control de apariencia está disponible en todas las páginas y áreas. Comunica el modo actual con una etiqueta accesible y conserva el foco visible y la navegación por teclado.
 
-La interfaz se diseña mobile-first para pantallas verticales. Incluye foco visible, etiquetas asociadas a campos, mensajes específicos en español y contraste objetivo WCAG AA. Se procuran objetivos táctiles de al menos 44 × 44 CSS px. Las acciones de confirmación y las operaciones que reponen o vacían datos solicitan confirmación cuando corresponde.
+La identidad de Belén Pilates conserva su símbolo en `assets/brand/logo.webp`, la tipografía del sistema, las tarjetas redondeadas y las sombras discretas. El modo claro mantiene los colores actuales: fondo cálido `#F5F1F0`, superficies blancas `#FFFFFF`, texto `#252525`, bordes `#D7D9DB` y tonos Regimental Blue (`#426282`, `#295178`, `#5C7998`); su aspecto no cambia salvo por la incorporación del control de apariencia.
+
+El modo oscuro usa una paleta completa inspirada en Regimental Blue y en los tonos metálicos de la identidad visual. No invierte automáticamente los colores claros. Los roles de color se mantienen en tokens centrales compartidos por todas las vistas y componentes, sin sobrescrituras de color dispersas.
+
+| Rol del token en modo oscuro | Color |
+|---|---|
+| Fondo de página | `#151B21` |
+| Superficie | `#202A33` |
+| Superficie elevada | `#263440` |
+| Texto principal | `#F5F1F0` |
+| Texto secundario | `#C5CDD5` |
+| Borde y separadores | `#72808C` |
+| Control primario Regimental Blue | `#426282` con texto claro |
+| Acento, selección y foco | `#96B1C9` |
+| Disponible | `#8FC5A6` |
+| Completa | `#B4BBC2` |
+| Ausencia | `#EFC37E` |
+| Recuperación | `#94B2D0` |
+| Error o acción destructiva | `#F39A9A` |
+
+Los gráficos, diálogos, formularios, calendarios, confirmaciones, mensajes informativos y errores siguen los mismos tokens del modo activo. Los estados conservan etiquetas o iconos además del color.
+
+La interfaz conserva su diseño mobile-first y adaptable actual; este cambio no introduce una nueva disposición para teléfonos. Incluye foco visible, etiquetas asociadas a campos, mensajes específicos en español y contraste objetivo WCAG AA en ambos modos. Se procuran objetivos táctiles de al menos 44 × 44 CSS px. Las acciones de confirmación y las operaciones que reponen o vacían datos solicitan confirmación cuando corresponde.
 
 Los prototipos de referencia están en [`docs/mockups/`](mockups/index.html). La agenda diaria es la vista elegida para inicio y conserva el cambio a vista semanal.
 
 ## 7. Diseño técnico y ejecución
 
 - **Frontend:** React, TypeScript y Vite en `frontend/`.
+- **Preferencia visual:** la selección de modo se conserva al recargar. No se añaden dependencias para el cambio salvo que el plan del cambio justifique una.
 - **Backend:** API JSON con FastAPI y Python 3.12 gestionado con `uv`.
 - **Persistencia local:** SQLite con SQLAlchemy Core; no se usa SQL directo en la lógica de la aplicación.
 - **Migraciones:** Alembic, ejecutadas al iniciar el backend.
@@ -150,7 +181,10 @@ La especificación de tecnologías, fases y comandos del curso se mantiene en [`
 8. Se puede reservar por adelantado una recuperación para una ausencia válida anterior a la sesión original; la confirmación ocupa plaza y no se puede cancelar desde la interfaz.
 9. La administradora puede marcar días no lectivos y habilitar sesiones en ellos sin aplicar una política automática pendiente a las recurrencias.
 10. Los recorridos principales se cubren con pruebas automatizadas y de navegador; las pruebas del MVP local no usan Supabase.
-11. La interfaz sigue Regimental Blue, se adapta a móvil, muestra foco visible y comunica estados con texto además de color.
+11. La interfaz conserva la identidad Regimental Blue, el diseño adaptable existente, el foco visible y la comunicación textual de estados en ambos modos.
+12. Sin una preferencia guardada se inicia en modo claro; el control permite cambiar el modo en todas las páginas y áreas. Una prueba end-to-end confirma que la selección se conserva al recargar y no sigue el ajuste del dispositivo.
+13. El modo claro conserva el aspecto actual salvo por el control de apariencia. Ambos modos usan tokens centrales; gráficos, diálogos, mensajes y estados aplican el tema activo y mantienen el contraste WCAG AA.
+14. Las capturas de Agenda/Inicio en ambos modos se guardan en `docs/changes/dark-mode/`.
 
 ## 9. Decisiones pendientes
 
