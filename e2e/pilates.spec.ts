@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import { TEST_NOW } from './clock';
 
 test.beforeEach(async ({ page }) => {
@@ -17,6 +18,41 @@ function addDays(date: Date, days: number): Date {
   const next = new Date(date);
   next.setDate(next.getDate() + days);
   return next;
+}
+
+function luminance(color: string): number {
+  const channels = color.match(/[\d.]+/g)?.slice(0, 3).map(Number);
+  if (!channels || channels.length !== 3) {
+    throw new Error(`No se pudo interpretar el color CSS: ${color}`);
+  }
+
+  const [red, green, blue] = channels.map((channel) => {
+    const normalized = channel / 255;
+    return normalized <= 0.04045
+      ? normalized / 12.92
+      : ((normalized + 0.055) / 1.055) ** 2.4;
+  });
+  return red * 0.2126 + green * 0.7152 + blue * 0.0722;
+}
+
+function contrastRatio(foreground: string, background: string): number {
+  const foregroundLuminance = luminance(foreground);
+  const backgroundLuminance = luminance(background);
+  return (
+    (Math.max(foregroundLuminance, backgroundLuminance) + 0.05) /
+    (Math.min(foregroundLuminance, backgroundLuminance) + 0.05)
+  );
+}
+
+async function expectTextContrast(locator: Locator): Promise<void> {
+  const ratio = await locator.evaluate((element) => {
+    const styles = window.getComputedStyle(element);
+    return { foreground: styles.color, background: styles.backgroundColor };
+  });
+
+  expect(contrastRatio(ratio.foreground, ratio.background)).toBeGreaterThanOrEqual(
+    4.5,
+  );
 }
 
 test('modo oscuro se alterna, persiste tras recargar y captura Agenda en ambos modos', async ({
@@ -67,6 +103,64 @@ test('modo oscuro se alterna, persiste tras recargar y captura Agenda en ambos m
     path: 'docs/changes/dark-mode/agenda-dark.png',
     fullPage: true,
   });
+
+  await navigation.getByRole('button', { name: 'Alumnos' }).click();
+  const activeNavigationItem = navigation.getByRole('button', {
+    name: 'Alumnos',
+  });
+  await activeNavigationItem.hover();
+  await expectTextContrast(activeNavigationItem);
+
+  await page.keyboard.press('Tab');
+  const focusColors = await page.evaluate(() => {
+    const focused = document.activeElement;
+    if (!focused) throw new Error('No hay un control enfocado.');
+    return {
+      outlineStyle: getComputedStyle(focused).outlineStyle,
+      outlineColor: getComputedStyle(focused).outlineColor,
+      surfaceColor: getComputedStyle(document.querySelector('.sidebar')!).backgroundColor,
+    };
+  });
+  expect(focusColors.outlineStyle).toBe('solid');
+  expect(contrastRatio(focusColors.outlineColor, focusColors.surfaceColor)).toBeGreaterThanOrEqual(
+    3,
+  );
+
+  const primaryButton = page.getByRole('button', { name: 'Crear alumno' });
+  await expectTextContrast(primaryButton);
+  await primaryButton.hover();
+  await expectTextContrast(primaryButton);
+  await expect
+    .poll(() =>
+      primaryButton.evaluate((button) =>
+        getComputedStyle(button).backgroundColor,
+      ),
+    )
+    .toBe('rgb(41, 81, 120)');
+
+  await toggle.hover();
+  await expectTextContrast(toggle);
+  const student = page.locator('.student-item').first();
+  await student.getByRole('button', { name: 'Editar' }).click();
+  const secondaryButton = page.getByRole('button', {
+    name: 'Cancelar',
+    exact: true,
+  });
+  await secondaryButton.hover();
+  await expectTextContrast(secondaryButton);
+  await secondaryButton.click();
+
+  await toggle.click();
+  await expect(root).toHaveAttribute('data-theme', 'light');
+  await primaryButton.hover();
+  await expectTextContrast(primaryButton);
+  await expect
+    .poll(() =>
+      primaryButton.evaluate((button) =>
+        getComputedStyle(button).backgroundColor,
+      ),
+    )
+    .toBe('rgb(41, 81, 120)');
 });
 
 test('agenda cambia entre vistas de día y semana y comunica ocupación', async ({

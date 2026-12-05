@@ -51,6 +51,14 @@ function assertDenied(toolName, command) {
   assert.match(output.hookSpecificOutput.permissionDecisionReason, /\.env/u);
 }
 
+function assertAllowed(toolName, command) {
+  const result = runHook('block-env-edit.mjs', {
+    tool_name: toolName,
+    tool_input: { command },
+  });
+  assert.equal(parseHookOutput(result), undefined);
+}
+
 function testEnvGuard() {
   const blockedPatch = runHook('block-env-edit.mjs', {
     tool_name: 'apply_patch',
@@ -76,6 +84,33 @@ function testEnvGuard() {
   );
 
   assertDenied('Bash', 'Set-Content -Path ".env" -Value "placeholder"');
+  assertDenied('Bash', 'Get-Content -LiteralPath ".env"');
+  assertDenied('Bash', "Get-Content -Path '[.]env'");
+  assertDenied('Bash', "Get-Content ('.' + 'env')");
+  assertDenied('Bash', "rg --hidden --glob '**/.[e]nv' -e '^' .");
+  assertDenied('Bash', `cat "$(printf '\\056env')"`);
+  assertDenied(
+    'Bash',
+    "rg --glob '!**/*.env' --files .; Get-Content -LiteralPath '.env'",
+  );
+
+  assertAllowed('Bash', "Write-Output '.env'");
+  assertDenied('Bash', "rg --glob '!**/*.env' --files .");
+  assertDenied('Bash', "rg --glob '!**/*.env' --files .env");
+  assertDenied('Bash', "rg --hidden --glob '**/[.]env' -e '' .");
+  assertDenied('Bash', "Write-Output '.env'; Get-Content -LiteralPath '.env'");
+  assertDenied(
+    'Bash',
+    "rg --glob '!**/*.env' --glob '**/[.]env' --pre cat -e '' .",
+  );
+  assertDenied(
+    'Bash',
+    "rg --glob '!**/*.env' --iglob '**/[.]env' -e '' .",
+  );
+  assertDenied(
+    'Bash',
+    `rg --glob '!**/*.env' -e "$(cat "$(printf '\\056env')")" .`,
+  );
 
   const allowedPatch = runHook('block-env-edit.mjs', {
     tool_name: 'apply_patch',
@@ -95,17 +130,9 @@ function testEnvGuard() {
   });
   assert.equal(parseHookOutput(allowedMention), undefined);
 
-  const allowedShell = runHook('block-env-edit.mjs', {
-    tool_name: 'Bash',
-    tool_input: { command: 'npm run check:quick' },
-  });
-  assert.equal(parseHookOutput(allowedShell), undefined);
+  assertAllowed('Bash', 'npm run check:quick');
 
-  const allowedExample = runHook('block-env-edit.mjs', {
-    tool_name: 'Bash',
-    tool_input: { command: 'Get-Content .env.example' },
-  });
-  assert.equal(parseHookOutput(allowedExample), undefined);
+  assertAllowed('Bash', 'Get-Content .env.example');
 }
 
 function testStopHook() {

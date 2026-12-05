@@ -20,6 +20,7 @@ const checks = [
   ['ty (backend)', ['run', 'typecheck:backend']],
   ['gitleaks (working tree)', ['run', 'secrets:check:dir']],
   ['gitleaks (Git history)', ['run', 'secrets:check:git']],
+  ['Pruebas de hooks de Codex', ['run', 'test:hooks']],
   ['Pruebas unitarias y end-to-end', ['test', ...(quick ? ['--', '--quick'] : [])]],
 ];
 

@@ -22,7 +22,7 @@ Este repositorio sigue el curso AI SDLC de Ed Donner. Se conserva su arquitectur
 
 - `npm test` ejecuta las suites unitarias de Vitest y pytest, y las pruebas end-to-end de Playwright. Las ejecuta en serie y continúa con las siguientes aunque una falle.
 - El comando debe terminar con código distinto de cero si falla cualquier suite. Corrige los fallos antes de dar el trabajo por validado; no omitas una suite para obtener un resultado correcto.
-- `npm run check` ejecuta formato, lint, complejidad, tipos, escaneo de secretos y `npm test`, incluidas las pruebas end-to-end. Requiere al menos 80 % de cobertura de líneas en las suites unitarias.
+- `npm run check` ejecuta formato, lint, complejidad, tipos, escaneo de secretos, pruebas de hooks de Codex y `npm test`, incluidas las pruebas end-to-end. Requiere al menos 80 % de cobertura de líneas en las suites unitarias.
 - `npm run check:quick` ejecuta las mismas comprobaciones sin las pruebas end-to-end. `npm run format` aplica el formato de Prettier y Ruff.
 - En Windows PowerShell, verifica los cambios con `npm.cmd run check` desde la raíz del repositorio.
 - pytest fija `PILATES_TEST_NOW` para que los casos de fecha y hora usen datos repetibles; Playwright fija el mismo instante en el backend, el seed y el reloj del navegador.
@@ -32,7 +32,8 @@ Este repositorio sigue el curso AI SDLC de Ed Donner. Se conserva su arquitectur
 
 - `lefthook.yml` formatea los archivos preparados y después ejecuta lint, tipos y Gitleaks; no ejecuta pruebas. Con Lefthook instalado, `lefthook install` registra el hook en Git.
 - Codex admite hooks de proyecto. Copia `scripts/codex-hooks/hooks.template.json` a `.codex/hooks.json` y revisa/confía su definición desde `/hooks`; los cambios de hooks no confiables no se ejecutan.
-- El guardarraíl de `.env` cubre comandos de shell y cambios enviados mediante las herramientas de edición de Codex. Mantén además la denegación del sistema de archivos: los hooks no reemplazan ese control.
+- El hook de `.env` detecta rutas literales y varias formas estáticas comunes en comandos de shell, además de cambios enviados mediante las herramientas de edición de Codex. No interpreta todas las expansiones posibles del shell; la denegación del sistema de archivos es el control efectivo y debe conservarse.
+- La única excepción de `PreToolUse` permite una salida de texto literal (`Write-Output`/`echo`) sin operadores de shell. Mantén bloqueadas las rutas codificadas en globs, concatenaciones y escapes comunes; añade regresiones para cada falsa alarma o evasión reproducible en `npm run test:hooks`, sin confiar en el hook como sandbox.
 
 ## Método y material del curso
 

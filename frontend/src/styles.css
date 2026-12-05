@@ -73,6 +73,7 @@
   --week-session-ink: #4f5d65;
   --mobile-nav-ink: #53616a;
   --primary-ink: #fff;
+  --primary-hover: var(--deep);
   --radius: 14px;
 }
 
@@ -144,6 +145,7 @@
   --week-session-ink: #c5cdd5;
   --mobile-nav-ink: #c5cdd5;
   --primary-ink: #f5f1f0;
+  --primary-hover: #295178;
 }
 
 * {
@@ -858,7 +860,7 @@ a {
   background: var(--blue);
 }
 .button.primary:hover {
-  background: var(--deep);
+  background: var(--primary-hover);
 }
 .button.secondary {
   color: var(--deep);

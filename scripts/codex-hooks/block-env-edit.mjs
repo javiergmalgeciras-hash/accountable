@@ -36,18 +36,37 @@ function patchTargetsEnvPath(patch) {
 
 function mentionsEnvPath(commandText) {
   const normalized = commandText.replaceAll('\\', '/');
-  let index = normalized.toLowerCase().indexOf(protectedBasename);
+  if (!containsEnvMention(normalized, commandText)) return false;
+  return !isLiteralOutputCommand(normalized);
+}
+
+function containsEnvMention(commandText, originalCommandText) {
+  if (containsObfuscatedEnvPath(originalCommandText)) return true;
+
+  let index = commandText.toLowerCase().indexOf(protectedBasename);
 
   while (index >= 0) {
-    const before = normalized[index - 1] ?? '';
-    const after = normalized[index + protectedBasename.length] ?? '';
+    const before = commandText[index - 1] ?? '';
+    const after = commandText[index + protectedBasename.length] ?? '';
     if (!isPathCharacter(before) && !isPathCharacter(after)) return true;
-    index = normalized
+    index = commandText
       .toLowerCase()
       .indexOf(protectedBasename, index + protectedBasename.length);
   }
 
   return false;
+}
+
+function containsObfuscatedEnvPath(commandText) {
+  return (
+    /(?:\[\s*\.\s*\]|\.)\s*(?:\[\s*e\s*\]|e)\s*(?:\[\s*n\s*\]|n)\s*(?:\[\s*v\s*\]|v)(?![\p{L}\p{N}_.-])/iu.test(commandText) ||
+    /(['"])\.\1\s*\+\s*(['"])env\2/iu.test(commandText) ||
+    /\\(?:0?56|x2e|u002e)env(?![\p{L}\p{N}_.-])/iu.test(commandText)
+  );
+}
+
+function isLiteralOutputCommand(commandText) {
+  return /^(?:Write-Output|echo)\s+'[^']*'\s*$/iu.test(commandText.trim());
 }
 
 function isPathCharacter(character) {
