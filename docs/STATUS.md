@@ -10,6 +10,11 @@
 - `docs/spec.md` describe el producto objetivo con preferencia persistente, modo claro predeterminado, alternancia en todas las áreas, tokens compartidos y contraste WCAG AA en ambos modos. Se propone una paleta oscura inspirada en Regimental Blue.
 - No se modificó código ni se ejecutaron pruebas. La apariencia de los tokens y las capturas de Agenda se verificarán durante Test.
 
+## Build: plan de modo oscuro — 2026-12-05
+
+- `docs/changes/dark-mode/plan.md` ordena la tokenización de estilos, el control global, las pruebas unitarias y end-to-end, las capturas de Agenda y la verificación completa.
+- El plan está redactado; la implementación y las pruebas aún no se han realizado.
+
 ## CI de GitHub Actions — 2026-12-04
 
 - Se añadió `.github/workflows/ci.yml` con un único job `check` para cada push a cualquier rama (`**`). El checkout trae el historial completo y no conserva credenciales del checkout.
