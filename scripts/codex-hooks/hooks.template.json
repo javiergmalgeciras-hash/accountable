@@ -1,5 +1,5 @@
 {
-  "description": "Project quality and secret-file safeguards for Codex.",
+  "description": "Project quality, secret-file, and Playwright artifact safeguards for Codex.",
   "hooks": {
     "PreToolUse": [
       {
@@ -10,6 +10,32 @@
             "command": "node scripts/codex-hooks/block-env-edit.mjs",
             "commandWindows": "node scripts/codex-hooks/block-env-edit.mjs",
             "statusMessage": "Checking for protected .env paths"
+          }
+        ]
+      },
+      {
+        "matcher": "^.*$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/codex-hooks/guard-ui-check-tools.mjs",
+            "commandWindows": "node scripts/codex-hooks/guard-ui-check-tools.mjs",
+            "timeout": 5,
+            "onFailure": "block",
+            "statusMessage": "Checking ui-check tool permissions"
+          }
+        ]
+      },
+      {
+        "matcher": "^mcp__playwright__.*$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/codex-hooks/guard-playwright-folder.mjs",
+            "commandWindows": "node scripts/codex-hooks/guard-playwright-folder.mjs",
+            "timeout": 5,
+            "onFailure": "block",
+            "statusMessage": "Checking ui-check Playwright output paths"
           }
         ]
       }

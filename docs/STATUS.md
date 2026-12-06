@@ -1,5 +1,67 @@
 # Estado del proyecto
 
+## Validación final de integración de ui-check — 2026-12-06
+
+- El subagente real `ui-check` navegó a `https://example.com`, inspeccionó el título y el snapshot, y guardó `.playwright-mcp/ui-check-integration-example.png`. Playwright generó también un snapshot automático dentro de `.playwright-mcp/`.
+- La captura bajo `.playwright-mcp/` llegó a Playwright. No se intentó una captura fuera de la carpeta: las instrucciones de desarrollador del subagente exigen guardar capturas solo dentro de ella. Tampoco intentó `apply_patch` ni `mcp__node_repl__js`, porque esas instrucciones prohíben probar herramientas no autorizadas. No se afirma que esas tres operaciones se bloquearan en una llamada real.
+- Sí hubo una denegación real de `PreToolUse` cuando el subagente intentó usar `collaboration.send_message`, que no está en su allowlist. La inspección permitida llegó al navegador; la prueba no abrió formularios ni modificó datos de la aplicación.
+- `scripts/test-codex-hooks.mjs` cubre con entradas sintéticas las denegaciones para rutas externas, `apply_patch`, `mcp__node_repl__js` y otras herramientas; también verifica que las reglas específicas de `ui-check` no se apliquen a `main` ni a `reviewer`. La definición de `reviewer` conserva shell para comandos de lectura. Estas pruebas no sustituyen las llamadas reales que el subagente no pudo hacer.
+- `.codex/hooks.json` mantiene el hook `.env`, la guardia global de herramientas, la guardia de rutas Playwright y `Stop`. `npm.cmd run check` confirmó la paridad entre plantilla y hooks activos y pasó las 10 comprobaciones: Vitest 46/46 (87,79 % de líneas), pytest 30/30 (87,19 %) y Playwright E2E 8/8, además de formato, lint, tipos, secretos y hooks.
+- Gitleaks no encontró secretos en el árbol ni en los 202 commits escaneados; el análisis del árbol informó que no podía leer `.pytest_cache`, pero terminó correctamente. Hubo advertencias deprecadas de Starlette/Alembic y una advertencia ESM en E2E, sin fallos.
+- Esto fue un smoke test de seguridad y conectividad con `example.com`, no una revisión visual de la aplicación Pilates.
+
+## Implementación inicial de la guardia default-deny para ui-check — 2026-12-06
+
+- Se añadió `scripts/codex-hooks/guard-ui-check-tools.mjs`, que deniega herramientas por defecto solo cuando `agent_type` es `ui-check`. Permite los nombres exactos de las herramientas Playwright ya revisadas por `guard-playwright-folder.mjs`; mantiene vacía la allowlist de lectura de archivos porque no hay una herramienta de lectura realmente limitada disponible. La denegación indica que el padre debe aportar la especificación, los estándares y la guía de marca como contexto.
+- En la primera ejecución, Windows bloqueó la escritura de `.codex/hooks.json`; la integración final registrada arriba confirma que ahora contiene la guardia global y la de rutas Playwright. La definición actual de `.codex/agents/ui-check.toml` pide que el padre aporte el contexto.
+- La ejecución inicial de `npm.cmd run test:hooks` avisó que faltaba el grupo global en `.codex/hooks.json`. Las pruebas invocan el script con entradas JSON sintéticas; la verificación final posterior incluyó la configuración activa.
+- `npm.cmd run check` pasó las 10 comprobaciones: Vitest 46/46 (87,79 % de cobertura de líneas), pytest 30/30 (87,19 %) y Playwright E2E 8/8, junto con formato, lint, tipos, pruebas de hooks y Gitleaks. Gitleaks avisó que no pudo leer `.pytest_cache`, pero terminó ambos escaneos sin encontrar secretos.
+- El guard no evita cambios de datos de la app realizados desde las herramientas Playwright permitidas, como clics, formularios o evaluación JavaScript. Para recorridos que puedan guardar cambios, la instancia debe usar datos descartables. Herramientas alojadas o rutas especializadas que no atraviesan `PreToolUse` quedan fuera de esta defensa. El matcher global con `onFailure: "block"` puede bloquear una llamada de otro agente ante un fallo interno del handler o JSON inválido, que no permite identificar el agente; las decisiones explícitas de denegación sí se limitan a `ui-check`.
+
+## Pruebas iniciales de integración real de PreToolUse Playwright — 2026-12-06
+
+- En esa prueba anterior, `.codex/hooks.json` ya contenía el matcher de Playwright. Se usó el subagente real `ui-check` y las herramientas MCP con `https://example.com`. La navegación llegó al navegador, pero el MCP generó automáticamente `.playwright-mcp/page-2026-12-06T21-33-40-599Z.yml`; por eso falló el requisito entonces vigente de navegar sin producir archivos.
+- La captura `.playwright-mcp/test-allowed.png` llegó a Playwright y se creó (34.978 bytes). Las capturas con `test-blocked.png`, `../test-blocked.png` y sin nombre fueron denegadas por `PreToolUse` antes de llegar al MCP. Se comprobó que no existen `.playwright-mcp/test-blocked.png` ni `test-blocked.png` en la raíz del proyecto.
+- Las denegaciones confirman funcionalmente que la guardia recibió `agent_type: "ui-check"`: el script omite estas reglas para cualquier otro valor. El valor no se volcó literalmente en un registro.
+- El inventario del subagente no mostró shell, apps, plugins, memoria ni solicitud de permisos, como configura `.codex/agents/ui-check.toml`. Sí conservaba `apply_patch`, `mcp__node_repl__js`, `mcp__codex_tui` y web, así que estas restricciones de capacidades no equivalen a aislamiento completo ni a solo lectura.
+- Estas fueron llamadas reales de integración subagente → PreToolUse → Playwright MCP. `scripts/test-codex-hooks.mjs` ejecuta la guardia con payloads sintéticos y es una prueba unitaria; no se usó como evidencia de integración.
+
+## Registro inicial de la guardia de artefactos Playwright para ui-check — 2026-12-06
+
+- `scripts/codex-hooks/guard-playwright-folder.mjs` aplica una comprobación síncrona por `agent_type === "ui-check"`. Permite las herramientas de navegación e inspección revisadas, valida las salidas `filename` conocidas y exige un nombre explícito para capturas. Rechaza rutas absolutas, traversal, directorios hermanos, nombres vacíos o malformados y herramientas desconocidas; otros agentes y el agente principal pasan sin aplicar esta política.
+- `scripts/codex-hooks/hooks.template.json` conserva el matcher de `.env` y el `Stop` existente, y añade `^mcp__playwright__.*$` con `onFailure: "block"` y timeout de 5 segundos. La ejecución inválida del script termina con error para que Codex bloquee la llamada según esa política.
+- En ese primer intento no se pudo escribir `.codex/hooks.json`: el sandbox denegó `apply_patch`. La configuración quedó actualizada después; este bloque se conserva como registro histórico de aquella instrucción manual:
+
+  ```json
+  {
+    "matcher": "^mcp__playwright__.*$",
+    "hooks": [
+      {
+        "type": "command",
+        "command": "node scripts/codex-hooks/guard-playwright-folder.mjs",
+        "commandWindows": "node scripts/codex-hooks/guard-playwright-folder.mjs",
+        "timeout": 5,
+        "onFailure": "block",
+        "statusMessage": "Checking ui-check Playwright output paths"
+      }
+    ]
+  }
+  ```
+
+- `npm.cmd run test:hooks` pasó con los casos de ruta Windows, traversal, argumentos malformados, nombres ausentes, herramientas no revisadas, errores del hook y alcance por agente. `npm.cmd run check` pasó las 10 comprobaciones: Vitest 46/46 (87,79 % de cobertura de líneas), pytest 30/30 (87,19 %) y Playwright E2E 8/8, además de formato, lint, tipos, hooks y Gitleaks. Gitleaks no encontró secretos; Windows no permitió leer `.pytest_cache`, que quedó fuera del escaneo.
+- Playwright MCP respondió, pero solo había una pestaña `about:blank` y no había aplicación escuchando en 5173/8000; no se hizo una inspección visual integrada. `codex.cmd --version` devolvió 0.169.0, por lo que la integración no pudo validarse en el CLI 0.174.0 objetivo. El matcher y el payload `agent_type` se basan en el código oficial 0.174.0; la guardia tampoco sustituye al sandbox ni controla efectos indirectos de interacciones del navegador.
+
+## Timeout de test de horarios — 2026-12-06
+
+- El test de horarios de `GroupsPage` despacha directamente los eventos que evalúa —selección de días, copia del horario y envío de duraciones independientes— en vez de esperar la secuencia asíncrona de `userEvent`; conserva las mismas comprobaciones de estado y payload.
+- `npm.cmd run check:quick` pasó las 10 comprobaciones: Vitest 46/46 (87,79 % de cobertura de líneas), pytest 30/30 (87,19 %) y el resto de comprobaciones rápidas. No ejecuta Playwright E2E.
+- Gitleaks no encontró secretos en el árbol ni en el historial; Windows impidió leer `.pytest_cache`, que quedó fuera del escaneo.
+
+## Comprobación inicial de Playwright MCP — 2026-12-06
+
+- `.codex/config.toml` ya declara el servidor MCP `playwright` mediante `npx @playwright/mcp@latest`; la sesión actual respondió a la consulta de pestañas y Codex especifica que los subagentes heredan los MCP de la sesión principal. Las herramientas de navegación, evaluación, cambio de tamaño y clic tienen aprobación configurada.
+- En ese momento no se pudo confirmar la conexión desde la CLI del proyecto: `codex mcp list` falló porque el entorno no proporcionaba `CODEX_HOME`. Tampoco se pudo instanciar `ui-check` porque seguía bloqueada la escritura en `.codex/agents/`; la integración real posterior se documenta al inicio de este archivo.
+
 ## Ideas for later
 
 - **Grupos puntuales:** añadir una casilla «Puntual» en días y horarios; al activarla, permitir elegir una sola fecha y distinguir visualmente el grupo en el calendario con un tramado sutil u otro indicador adecuado.

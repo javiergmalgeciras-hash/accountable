@@ -75,30 +75,28 @@ describe('creación y edición de horarios de grupo', () => {
   });
 
   it('selecciona días rápidamente, copia hora y duración, y envía horarios independientes', async () => {
-    const user = userEvent.setup();
     render(<GroupsPage />);
 
-    await user.click(screen.getByRole('button', { name: 'Todos los días' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Todos los días' }));
     expect(
       document.querySelectorAll('.weekly-schedule-day input:checked'),
     ).toHaveLength(7);
-    await user.click(screen.getByRole('button', { name: 'Lunes a viernes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lunes a viernes' }));
     expect(
       document.querySelectorAll('.weekly-schedule-day input:checked'),
     ).toHaveLength(5);
 
-    await user.type(
-      screen.getByLabelText('Nombre del grupo'),
-      'Grupo de prueba',
-    );
+    setField('Nombre del grupo', 'Grupo de prueba');
     setField('Hora de inicio · Lunes', '09:15');
     setDuration(0, '60');
     expect(
       (screen.getByLabelText('Hora de inicio · Lunes') as HTMLInputElement)
         .validity.stepMismatch,
     ).toBe(false);
-    await user.selectOptions(screen.getByLabelText('Copiar horario de'), '0');
-    await user.click(screen.getByRole('button', { name: 'Copiar al resto' }));
+    fireEvent.change(screen.getByLabelText('Copiar horario de'), {
+      target: { value: '0' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar al resto' }));
 
     expect(screen.getByLabelText('Hora de inicio · Martes')).toHaveValue(
       '09:15',
@@ -111,7 +109,7 @@ describe('creación y edición de horarios de grupo', () => {
     setField('Hora de inicio · Martes', '10:30');
     expect(screen.getByText('10:30–11:30')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Crear grupo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Crear grupo' }));
     await waitFor(() => expect(apiMock.createGroup).toHaveBeenCalledTimes(1));
     expect(apiMock.createGroup).toHaveBeenCalledWith(
       expect.objectContaining({
