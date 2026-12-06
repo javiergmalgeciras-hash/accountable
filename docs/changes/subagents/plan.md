@@ -1,5 +1,18 @@
 # Plan
 
+## Ampliación: CI sin pruebas end-to-end — 2026-12-06
+
+### Archivos
+
+- `.github/workflows/ci.yml`: ejecutar `npm run check:quick` y quitar el paso de subida del informe Playwright, exclusivo de E2E.
+- `docs/STATUS.md`: registrar el comportamiento actualizado de CI.
+- `docs/changes/subagents/intent.md` y este plan: documentar el alcance de este ajuste dentro de la rama actual.
+
+### Verificación
+
+- Revisar el diff y confirmar que CI conserva la instalación de Node y Python y las comprobaciones rápidas, sin pasos dedicados a Playwright.
+- No ejecutar suites de pruebas para este ajuste de configuración.
+
 ## Objetivo
 
 Definir los subagentes `reviewer` y `ui-check` para este repositorio, y limitar las herramientas de `ui-check` mediante hooks de Codex sin alterar las capacidades del agente principal ni del revisor.

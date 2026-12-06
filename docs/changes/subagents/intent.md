@@ -1,5 +1,9 @@
 # Intención: subagentes de revisión y comprobación visual
 
+## Ampliación: CI sin pruebas end-to-end — 2026-12-06
+
+El workflow de GitHub Actions debe ejecutar `npm run check:quick` y dejar las pruebas end-to-end de Playwright para la ejecución local. Se elimina la subida del informe de Playwright, ya que el job de CI deja de ejecutar esas pruebas. Las comprobaciones y las pruebas unitarias que forman parte de `check:quick` se mantienen.
+
 ## Problema
 
 Las revisiones de cambios y la comprobación visual de la aplicación requieren atención especializada y distraen del trabajo principal. El proyecto necesita dos roles reutilizables de Codex, compartidos desde el repositorio y adaptados a sus reglas y a la gestión de Pilates.

@@ -1,5 +1,11 @@
 # Estado del proyecto
 
+## CI sin pruebas end-to-end — 2026-12-06
+
+- `.github/workflows/ci.yml` ejecuta `npm run check:quick`, que conserva las comprobaciones y las pruebas unitarias de Vitest y pytest, y omite Playwright E2E.
+- Se retiró la subida condicional de `playwright-report/`, que solo correspondía al paso E2E. Las pruebas end-to-end siguen disponibles mediante `npm run check` y `npm test` en local.
+- No se ejecutaron comprobaciones para este ajuste de configuración.
+
 ## Validación final de integración de ui-check — 2026-12-06
 
 - El subagente real `ui-check` navegó a `https://example.com`, inspeccionó el título y el snapshot, y guardó `.playwright-mcp/ui-check-integration-example.png`. Playwright generó también un snapshot automático dentro de `.playwright-mcp/`.
