@@ -1,6 +1,8 @@
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.engine import Connection
+from sqlalchemy.exc import IntegrityError
 
+from backend.app.phones import normalize_phone
 from backend.app.services.common import (
     MUTATION_LOCK,
     DomainError,
@@ -118,6 +120,7 @@ def _set_groups(conn: Connection, student_id: int, group_ids: list[int]) -> None
 
 def list_students(engine, search: str = "") -> list[dict]:
     term = normalize_name(search)
+    phone_term = "".join(character for character in search if character.isdigit())
     with engine.connect() as conn:
         rows = (
             conn.execute(
@@ -130,7 +133,11 @@ def list_students(engine, search: str = "") -> list[dict]:
         )
         result = []
         for row in rows:
-            if term and term not in row.normalized_name:
+            phone_digits = "".join(
+                character for character in row.phone if character.isdigit()
+            )
+            phone_match = bool(phone_term and phone_term in phone_digits)
+            if term and term not in row.normalized_name and not phone_match:
                 continue
             assigned = (
                 conn.execute(
@@ -156,21 +163,20 @@ def list_students(engine, search: str = "") -> list[dict]:
 def create_student(engine, payload: dict) -> dict:
     name = clean_required(payload["name"], "El nombre")
     normalized = normalize_name(name)
-    phone = (payload.get("phone") or "").strip() or None
+    phone = normalize_phone(payload.get("phone") or "")
     with MUTATION_LOCK, engine.begin() as conn:
-        if conn.execute(
-            select(students.c.id).where(students.c.normalized_name == normalized)
-        ).first():
-            raise DomainError("Ya existe un alumno con ese nombre.", 409)
-        result = conn.execute(
-            insert(students).values(
-                name=name,
-                normalized_name=normalized,
-                phone=phone,
-                active=True,
-                created_at=now_local(),
+        try:
+            result = conn.execute(
+                insert(students).values(
+                    name=name,
+                    normalized_name=normalized,
+                    phone=phone,
+                    active=True,
+                    created_at=now_local(),
+                )
             )
-        )
+        except IntegrityError as exc:
+            raise DomainError("Ya existe un alumno con ese teléfono.", 409) from exc
         student_id = result.inserted_primary_key[0]
         _set_groups(conn, student_id, payload.get("groupIds", []))
     return get_student(engine, student_id)
@@ -206,62 +212,65 @@ def get_student(engine, student_id: int) -> dict:
 def update_student(engine, student_id: int, payload: dict) -> dict:
     name = clean_required(payload["name"], "El nombre")
     normalized = normalize_name(name)
-    phone = (payload.get("phone") or "").strip() or None
     with MUTATION_LOCK, engine.begin() as conn:
         existing = conn.execute(
-            select(students.c.id).where(students.c.id == student_id)
+            select(students.c.id, students.c.phone).where(students.c.id == student_id)
         ).first()
         if not existing:
             raise DomainError("No se encontró el alumno.", 404)
-        duplicate = conn.execute(
-            select(students.c.id).where(
-                students.c.normalized_name == normalized, students.c.id != student_id
-            )
-        ).first()
-        if duplicate:
-            raise DomainError("Ya existe un alumno con ese nombre.", 409)
-        conn.execute(
-            update(students)
-            .where(students.c.id == student_id)
-            .values(name=name, normalized_name=normalized, phone=phone)
+        phone = (
+            normalize_phone(payload["phone"])
+            if payload.get("phone") is not None
+            else existing.phone
         )
+        try:
+            conn.execute(
+                update(students)
+                .where(students.c.id == student_id)
+                .values(name=name, normalized_name=normalized, phone=phone)
+            )
+        except IntegrityError as exc:
+            raise DomainError("Ya existe un alumno con ese teléfono.", 409) from exc
         _set_groups(conn, student_id, payload.get("groupIds", []))
     return get_student(engine, student_id)
 
 
+def deactivate_student_in_connection(conn: Connection, student_id: int) -> dict:
+    if not conn.execute(
+        select(students.c.id).where(students.c.id == student_id)
+    ).first():
+        raise DomainError("No se encontró el alumno.", 404)
+    conn.execute(
+        update(students).where(students.c.id == student_id).values(active=False)
+    )
+    conn.execute(
+        delete(group_students).where(group_students.c.student_id == student_id)
+    )
+    # Upcoming sessions lose the assignment; completed session records stay intact.
+    upcoming = (
+        conn.execute(select(sessions.c.id).where(sessions.c.starts_at > now_local()))
+        .scalars()
+        .all()
+    )
+    for session_id in upcoming:
+        has_absence = conn.execute(
+            select(absences.c.id).where(
+                absences.c.session_id == session_id,
+                absences.c.student_id == student_id,
+                absences.c.status == "accepted",
+            )
+        ).first()
+        if not has_absence:
+            conn.execute(
+                delete(session_students).where(
+                    session_students.c.session_id == session_id,
+                    session_students.c.student_id == student_id,
+                )
+            )
+    return {"id": student_id, "active": False}
+
+
 def deactivate_student(engine, student_id: int) -> dict:
     with MUTATION_LOCK, engine.begin() as conn:
-        if not conn.execute(
-            select(students.c.id).where(students.c.id == student_id)
-        ).first():
-            raise DomainError("No se encontró el alumno.", 404)
-        conn.execute(
-            update(students).where(students.c.id == student_id).values(active=False)
-        )
-        conn.execute(
-            delete(group_students).where(group_students.c.student_id == student_id)
-        )
-        # Upcoming sessions lose the assignment; completed session records stay intact.
-        upcoming = (
-            conn.execute(
-                select(sessions.c.id).where(sessions.c.starts_at > now_local())
-            )
-            .scalars()
-            .all()
-        )
-        for session_id in upcoming:
-            has_absence = conn.execute(
-                select(absences.c.id).where(
-                    absences.c.session_id == session_id,
-                    absences.c.student_id == student_id,
-                    absences.c.status == "accepted",
-                )
-            ).first()
-            if not has_absence:
-                conn.execute(
-                    delete(session_students).where(
-                        session_students.c.session_id == session_id,
-                        session_students.c.student_id == student_id,
-                    )
-                )
-    return {"id": student_id, "active": False}
+        result = deactivate_student_in_connection(conn, student_id)
+    return result

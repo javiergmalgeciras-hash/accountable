@@ -2,7 +2,7 @@ from datetime import date, datetime
 
 from sqlalchemy import insert, select, update
 
-from backend.app.services.common import MUTATION_LOCK, DomainError
+from backend.app.services.common import MUTATION_LOCK, DomainError, as_local
 from backend.app.services.groups import _make_session
 from backend.app.services.sessions import _detail
 from backend.app.tables import calendar_days, group_weekly_schedules, groups, sessions
@@ -64,11 +64,7 @@ def enable_manual_session(engine, payload: dict) -> dict:
         raise DomainError("Indica una fecha y hora vÃ¡lidas para la sesiÃ³n.")
     try:
         starts_at = datetime.fromisoformat(starts_at_value)
-        starts_at = (
-            starts_at.astimezone().replace(tzinfo=None)
-            if starts_at.tzinfo
-            else starts_at
-        )
+        starts_at = as_local(starts_at)
     except ValueError as exc:
         raise DomainError("Indica una fecha y hora válidas para la sesión.") from exc
     if starts_at.second or starts_at.microsecond:

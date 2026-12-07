@@ -52,8 +52,8 @@ def test_session_compatibility_migration_backfills_existing_sessions(tmp_path):
         conn.execute(
             text(
                 "INSERT INTO students (id, name, normalized_name, phone, active, created_at) VALUES "
-                "(1, 'Alumna origen', 'alumna origen', NULL, 1, '2026-11-17 12:00:00'), "
-                "(2, 'Alumna destino', 'alumna destino', NULL, 1, '2026-11-17 12:00:00')"
+                "(1, 'Alumna origen', 'alumna origen', '600000001', 1, '2026-11-17 12:00:00'), "
+                "(2, 'Alumna destino', 'alumna destino', '600000002', 1, '2026-11-17 12:00:00')"
             )
         )
         conn.execute(
@@ -156,7 +156,7 @@ def test_seed_contains_only_fictitious_pilates_data_and_empty_removes_it(engine)
         absence_statuses = conn.execute(select(absences.c.status)).scalars().all()
     assert len(student_rows) >= 50
     assert all(name.startswith("Alumna de prueba") for name, _ in student_rows)
-    assert all(phone and phone.startswith("600") for _, phone in student_rows)
+    assert all(phone and phone.startswith("+34") for _, phone in student_rows)
     assert "Reformer mañana" in group_names
     assert recovery_count
     assert "accepted" in absence_statuses
@@ -183,9 +183,10 @@ def test_seed_and_empty_commands_require_explicit_yes(engine):
         assert conn.execute(select(students.c.id)).all() == []
 
 
-def test_mvp_database_ignores_shared_database_environment(engine, monkeypatch):
+def test_shared_database_url_selects_postgresql_driver(engine, monkeypatch):
     from backend.app.database import database_url
 
-    monkeypatch.setenv("DATABASE_URL", "postgresql://not-used.example/pilates")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://db.example.test/pilates")
+    monkeypatch.setenv("PILATES_DATABASE_URL", "sqlite:///./ignored-local.sqlite")
     monkeypatch.setenv("SUPABASE_URL", "https://not-used.example")
-    assert database_url().startswith("sqlite:")
+    assert database_url().startswith("postgresql+psycopg://")

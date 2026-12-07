@@ -6,6 +6,9 @@ import type { AbsenceRecord, RecoveryOption } from '../types';
 
 const apiMock = vi.hoisted(() => ({
   absences: vi.fn(),
+  students: vi.fn(),
+  studentSessions: vi.fn(),
+  registerAbsence: vi.fn(),
   recoveryOptions: vi.fn(),
   bookRecovery: vi.fn(),
 }));
@@ -34,6 +37,7 @@ const recovery: RecoveryOption = {
   capacity: 8,
   occupancy: 6,
   freeSeats: 2,
+  classType: 'group',
   deadline: '2026-11-24',
   group: {
     id: 5,
@@ -43,10 +47,45 @@ const recovery: RecoveryOption = {
   },
 };
 
+const student = {
+  id: 7,
+  name: 'Alumna de prueba',
+  phone: '+34600000007',
+  active: true,
+  groupIds: [5],
+};
+
+const studentSession = {
+  id: 12,
+  startsAt: '2026-11-24T08:00:00',
+  durationMinutes: 60,
+  capacity: 8,
+  occupancy: 6,
+  freeSeats: 2,
+  status: 'Disponible',
+  classType: 'group' as const,
+  enabled: true,
+  manual: false,
+  group: {
+    id: 5,
+    name: 'Reformer mañana',
+    level: 'Inicial',
+    modality: 'Reformer',
+    classType: 'group' as const,
+  },
+  students: [],
+  absences: [],
+  recoveries: [],
+  labels: [],
+};
+
 describe('búsqueda de recuperaciones', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     apiMock.absences.mockResolvedValue([absence]);
+    apiMock.students.mockResolvedValue([student]);
+    apiMock.studentSessions.mockResolvedValue([studentSession]);
+    apiMock.registerAbsence.mockResolvedValue({});
     apiMock.recoveryOptions.mockResolvedValue([]);
   });
 
@@ -117,6 +156,40 @@ describe('búsqueda de recuperaciones', () => {
     await user.click(screen.getByRole('button', { name: 'Confirmar reserva' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'La clase se llenó',
+    );
+  });
+
+  it('busca un alumno, carga sus clases y confirma una ausencia rÃ¡pida', async () => {
+    const user = userEvent.setup();
+    render(<AbsencesPage />);
+
+    await user.type(screen.getByRole('textbox', { name: 'Alumno' }), 'Alumna');
+    await user.click(screen.getByRole('button', { name: 'Buscar alumno' }));
+    await user.click(
+      await screen.findByRole('button', { name: /Alumna de prueba/ }),
+    );
+    expect(apiMock.studentSessions).toHaveBeenCalledWith(student.id);
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Clases de Alumna de prueba',
+      }),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Registrar ausencia' }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Confirmar ausencia' }),
+    );
+
+    await waitFor(() =>
+      expect(apiMock.registerAbsence).toHaveBeenCalledWith(
+        student.id,
+        studentSession.id,
+      ),
+    );
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Ausencia registrada para Alumna de prueba.',
     );
   });
 });

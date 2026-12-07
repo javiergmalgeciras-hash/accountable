@@ -86,8 +86,7 @@ def test_absence_releases_one_seat_and_recovery_uses_another(engine, fixed_clock
     )
     options = eligible_recoveries(engine, absence["id"])
     assert options
-    assert all(item["group"]["level"] == group["level"] for item in options)
-    assert all(item["group"]["modality"] == group["modality"] for item in options)
+    assert all(item["classType"] == "group" for item in options)
     assert all(0 < item["freeSeats"] for item in options)
     assert any(
         item["startsAt"].startswith(
@@ -144,17 +143,22 @@ def test_recovery_can_be_later_on_the_original_day(engine, fixed_clock):
 def test_recovery_options_and_booking_exclude_past_sessions(engine, fixed_clock):
     seeded(engine, fixed_clock)
     today = fixed_clock.date()
-    group = find_group(engine, "Reformer avanzado tarde")
-    origin = find_session(engine, today - timedelta(days=7), group["id"], "09:00")
+    group = find_group(engine, "Reformer mañana")
+    origin = find_session(engine, today + timedelta(days=2), group["id"], "08:30")
     absence = next(
         item for item in list_absences(engine) if item["sessionId"] == origin["id"]
     )
     target_start = datetime.combine(
-        today - timedelta(days=1), datetime.min.time()
+        today + timedelta(days=1), datetime.min.time()
     ).replace(hour=10)
+    target_group = find_group(engine, "Reformer avanzado tarde")
     with engine.begin() as conn:
         target_id = _add_session(
-            conn, group["id"], target_start, group["capacity"], group["studentIds"]
+            conn,
+            target_group["id"],
+            target_start,
+            target_group["capacity"],
+            target_group["studentIds"],
         )
 
     options = eligible_recoveries(engine, absence["id"])

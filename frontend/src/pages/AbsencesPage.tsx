@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react';
 import { api } from '../api/client';
 import { formatDateTime } from '../domain/dates';
 import { formatSessionDateInterval } from '../domain/schedules';
-import type { AbsenceRecord, RecoveryOption } from '../types';
+import type {
+  AbsenceRecord,
+  PilatesSession,
+  RecoveryOption,
+  Student,
+} from '../types';
 
 export function AbsencesPage() {
   const [absences, setAbsences] = useState<AbsenceRecord[]>([]);
@@ -14,6 +19,12 @@ export function AbsencesPage() {
   } | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [studentSearch, setStudentSearch] = useState('');
+  const [studentMatches, setStudentMatches] = useState<Student[]>([]);
+  const [quickStudent, setQuickStudent] = useState<Student | null>(null);
+  const [quickSessions, setQuickSessions] = useState<PilatesSession[]>([]);
+  const [quickLoading, setQuickLoading] = useState(false);
+  const [quickSession, setQuickSession] = useState<PilatesSession | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -49,6 +60,67 @@ export function AbsencesPage() {
           ? cause.message
           : 'No se pudieron cargar las ausencias.',
       );
+    }
+  }
+
+  async function searchStudents() {
+    const query = studentSearch.trim();
+    if (!query) {
+      setStudentMatches([]);
+      return;
+    }
+    setQuickLoading(true);
+    setError('');
+    try {
+      setStudentMatches((await api.students(query)).slice(0, 8));
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'No se pudieron buscar alumnos.',
+      );
+    } finally {
+      setQuickLoading(false);
+    }
+  }
+
+  async function chooseStudent(student: Student) {
+    setQuickStudent(student);
+    setStudentMatches([]);
+    setQuickLoading(true);
+    setError('');
+    try {
+      setQuickSessions(await api.studentSessions(student.id));
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'No se pudieron cargar las clases del alumno.',
+      );
+    } finally {
+      setQuickLoading(false);
+    }
+  }
+
+  async function confirmQuickAbsence() {
+    if (!quickStudent || !quickSession) return;
+    setQuickLoading(true);
+    setError('');
+    try {
+      await api.registerAbsence(quickStudent.id, quickSession.id);
+      setNotice(`Ausencia registrada para ${quickStudent.name}.`);
+      setQuickStudent(null);
+      setQuickSessions([]);
+      setQuickSession(null);
+      await load();
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'No se pudo registrar la ausencia.',
+      );
+    } finally {
+      setQuickLoading(false);
     }
   }
 
@@ -109,6 +181,91 @@ export function AbsencesPage() {
           {notice}
         </p>
       )}
+      <section
+        className="panel quick-absence"
+        aria-labelledby="quick-absence-title"
+      >
+        <div>
+          <h2 id="quick-absence-title">Ausencia rápida</h2>
+          <p>Busca un alumno y elige una de sus clases futuras.</p>
+        </div>
+        <div className="quick-absence-search">
+          <label htmlFor="quick-absence-student">Alumno</label>
+          <div>
+            <input
+              id="quick-absence-student"
+              value={studentSearch}
+              placeholder="Nombre o teléfono"
+              onChange={(event) => {
+                setStudentSearch(event.target.value);
+                setStudentMatches([]);
+                setQuickStudent(null);
+                setQuickSessions([]);
+              }}
+            />
+            <button
+              className="button secondary"
+              type="button"
+              disabled={quickLoading || !studentSearch.trim()}
+              onClick={() => void searchStudents()}
+            >
+              {quickLoading && !quickStudent ? 'Buscando…' : 'Buscar alumno'}
+            </button>
+          </div>
+        </div>
+        {studentMatches.length > 0 && (
+          <ul
+            className="quick-student-results"
+            aria-label="Resultados de alumnos"
+          >
+            {studentMatches.map((student) => (
+              <li key={student.id}>
+                <button
+                  type="button"
+                  onClick={() => void chooseStudent(student)}
+                >
+                  <strong>{student.name}</strong>
+                  <span>{student.phone}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {quickStudent && (
+          <div className="quick-session-results" aria-live="polite">
+            <h3>Clases de {quickStudent.name}</h3>
+            {quickLoading ? (
+              <p role="status">Cargando clases…</p>
+            ) : quickSessions.length === 0 ? (
+              <p className="empty-inline">No hay clases futuras elegibles.</p>
+            ) : (
+              quickSessions.map((session) => (
+                <div className="recovery-option" key={session.id}>
+                  <div>
+                    <strong>
+                      {formatSessionDateInterval(
+                        session.startsAt,
+                        session.durationMinutes,
+                      )}
+                    </strong>
+                    <span>
+                      {session.group.name} · {session.group.level} ·{' '}
+                      {session.group.modality}
+                    </span>
+                  </div>
+                  <button
+                    className="button primary small"
+                    type="button"
+                    onClick={() => setQuickSession(session)}
+                  >
+                    Registrar ausencia
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </section>
       <section className="absence-list" aria-label="Ausencias registradas">
         {absences.length === 0 ? (
           <div className="panel empty-state">
@@ -259,6 +416,46 @@ export function AbsencesPage() {
                 className="button secondary"
                 type="button"
                 onClick={() => setSelected(null)}
+              >
+                Volver
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+      {quickSession && quickStudent && (
+        <div className="dialog-backdrop" role="presentation">
+          <section
+            className="confirm-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="quick-absence-confirm-title"
+          >
+            <h2 id="quick-absence-confirm-title">Confirmar ausencia</h2>
+            <p>
+              Se registrará la ausencia de <strong>{quickStudent.name}</strong>{' '}
+              en:
+            </p>
+            <p>
+              <strong>{quickSession.group.name}</strong> ·{' '}
+              {formatSessionDateInterval(
+                quickSession.startsAt,
+                quickSession.durationMinutes,
+              )}
+            </p>
+            <div className="form-actions">
+              <button
+                className="button primary"
+                type="button"
+                disabled={quickLoading}
+                onClick={() => void confirmQuickAbsence()}
+              >
+                Confirmar ausencia
+              </button>
+              <button
+                className="button secondary"
+                type="button"
+                onClick={() => setQuickSession(null)}
               >
                 Volver
               </button>

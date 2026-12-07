@@ -29,6 +29,7 @@ const group: Group = {
   startTime: '18:00',
   weeklySchedule: [{ weekday: 2, startTime: '18:00', durationMinutes: 60 }],
   recurrence: 'Semanal',
+  classType: 'group',
   capacity: 8,
   studentIds: [],
   active: true,

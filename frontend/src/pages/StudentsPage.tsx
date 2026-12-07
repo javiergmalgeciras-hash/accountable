@@ -83,9 +83,13 @@ export function StudentsPage({ search }: Props) {
   async function save(event: FormEvent) {
     event.preventDefault();
     setError('');
-    const validation = validateStudentName(form.name, students, editing?.id);
+    const validation = validateStudentName(form.name);
     if (validation) {
       setError(validation);
+      return;
+    }
+    if (!form.phone.trim()) {
+      setError('El teléfono del alumno es obligatorio.');
       return;
     }
     try {
@@ -235,15 +239,15 @@ export function StudentsPage({ search }: Props) {
                 setForm({ ...form, name: event.target.value })
               }
             />
-            <label htmlFor="student-phone">
-              Teléfono <span className="optional">Opcional</span>
-            </label>
+            <label htmlFor="student-phone">Teléfono</label>
             <input
               id="student-phone"
               name="phone"
               type="tel"
               autoComplete="tel"
               maxLength={40}
+              required
+              pattern="[+0-9().\\s-]{8,40}"
               value={form.phone}
               onChange={(event) =>
                 setForm({ ...form, phone: event.target.value })
@@ -286,7 +290,8 @@ export function StudentsPage({ search }: Props) {
             </div>
           </form>
           <p className="form-hint">
-            El nombre debe ser único. El teléfono no es obligatorio.
+            El nombre y el teléfono son obligatorios. Se admiten nombres
+            repetidos; el teléfono se normaliza al guardar.
           </p>
         </section>
       </div>

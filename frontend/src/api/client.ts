@@ -7,11 +7,18 @@ import type {
   RecoveryOption,
   Student,
 } from '../types';
+import { getAccessToken } from '../auth/session';
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getAccessToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(init?.headers as Record<string, string> | undefined),
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
   const response = await fetch(`/api${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    headers,
   });
   if (!response.ok) {
     const payload = (await response.json().catch(() => null)) as {
@@ -31,18 +38,49 @@ const json = (method: string, body: unknown): RequestInit => ({
 export const api = {
   students: (q = '') =>
     request<Student[]>(`/students${q ? `?q=${encodeURIComponent(q)}` : ''}`),
-  createStudent: (body: {
-    name: string;
-    phone: string | null;
-    groupIds: number[];
-  }) => request<Student>('/students', json('POST', body)),
+  studentSessions: (studentId: number) =>
+    request<PilatesSession[]>(`/students/${studentId}/sessions`),
+  createStudent: (body: { name: string; phone: string; groupIds: number[] }) =>
+    request<Student>('/students', json('POST', body)),
   updateStudent: (
     id: number,
-    body: { name: string; phone: string | null; groupIds: number[] },
+    body: { name: string; phone: string; groupIds: number[] },
   ) => request<Student>(`/students/${id}`, json('PUT', body)),
   deactivateStudent: (id: number) =>
     request<void>(`/students/${id}`, { method: 'DELETE' }),
-  groups: () => request<Group[]>('/groups'),
+  groups: (q = '') =>
+    request<Group[]>(`/groups${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+  adminSearch: (q: string) =>
+    request<{ students: Student[]; groups: Group[] }>(
+      `/admin/search?q=${encodeURIComponent(q)}`,
+    ),
+  signOut: () => request<void>('/auth/sign-out', { method: 'POST' }),
+  authSession: () =>
+    request<{
+      authenticated: true;
+      role: 'administrator' | 'student';
+      studentId: number | null;
+      mustChangePassword: boolean;
+      email: string;
+    }>('/auth/session'),
+  changeInitialPassword: (password: string) =>
+    request<{ mustChangePassword: false }>(
+      '/auth/change-initial-password',
+      json('POST', { password }),
+    ),
+  recoveryPolicy: () =>
+    request<{ noticeHours: number; recoveryDays: number; updatedAt: string }>(
+      '/recovery-policy',
+    ),
+  updateRecoveryPolicy: (body: {
+    noticeHours: number;
+    recoveryDays: number;
+    reason: string;
+  }) =>
+    request<{ noticeHours: number; recoveryDays: number; updatedAt: string }>(
+      '/recovery-policy',
+      json('PUT', body),
+    ),
   createGroup: (body: GroupInput) =>
     request<Group>('/groups', json('POST', body)),
   updateGroup: (id: number, body: GroupInput) =>

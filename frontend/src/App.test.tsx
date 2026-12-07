@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -6,14 +7,30 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import type { Student } from './types';
 
-const apiMock = vi.hoisted(() => ({ students: vi.fn() }));
+const apiMock = vi.hoisted(() => ({ adminSearch: vi.fn(), signOut: vi.fn() }));
 const themeStorageKey = 'belen-pilates-theme';
 
 vi.mock('./api/client', () => ({ api: apiMock }));
+vi.mock('./auth/AuthProvider', () => ({
+  AuthProvider: ({ children }: { children: ReactNode }) => children,
+  useAuth: () => ({
+    status: 'authenticated',
+    actor: {
+      email: 'admin@example.test',
+      role: 'administrator',
+      studentId: null,
+      mustChangePassword: false,
+    },
+    signIn: vi.fn(),
+    signOut: apiMock.signOut,
+    changeInitialPassword: vi.fn(),
+  }),
+}));
 vi.mock('./pages/AgendaPage', () => ({
   AgendaPage: () => <div>Contenido de agenda</div>,
 }));
@@ -30,6 +47,12 @@ vi.mock('./pages/AbsencesPage', () => ({
 }));
 vi.mock('./pages/CalendarPage', () => ({
   CalendarPage: () => <div>Contenido de calendario</div>,
+}));
+vi.mock('./components/ExportPanel', () => ({
+  ExportPanel: () => <div>Contenido de copias</div>,
+}));
+vi.mock('./pages/StudioSettingsPage', () => ({
+  StudioSettingsPage: () => <div>Contenido de ajustes</div>,
 }));
 
 const student: Student = {
@@ -61,28 +84,28 @@ function installLocalStorage(): void {
 
 describe('navegación y búsqueda global', () => {
   beforeEach(() => {
-    apiMock.students.mockReset();
-    apiMock.students.mockResolvedValue([student]);
+    apiMock.adminSearch.mockReset();
+    apiMock.adminSearch.mockResolvedValue({ students: [student], groups: [] });
+    apiMock.signOut.mockReset().mockResolvedValue(undefined);
     installLocalStorage();
     document.documentElement.removeAttribute('data-theme');
   });
 
-  it('inicia en modo claro y persiste el cambio manual de apariencia', async () => {
+  it('persiste los temas claro y oscuro desde el menú de usuario', async () => {
     const user = userEvent.setup();
     render(<App />);
 
-    const toggle = screen.getByRole('button', { name: 'Modo oscuro' });
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await user.click(
+      screen.getByRole('button', { name: 'Abrir menú de usuario' }),
+    );
     expect(document.documentElement).toHaveAttribute('data-theme', 'light');
-    expect(window.localStorage.getItem(themeStorageKey)).toBe('light');
+    expect(window.localStorage.getItem(themeStorageKey)).toBe('system');
 
-    await user.click(toggle);
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByRole('radio', { name: 'Oscuro' }));
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
     expect(window.localStorage.getItem(themeStorageKey)).toBe('dark');
 
-    await user.click(toggle);
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await user.click(screen.getByRole('radio', { name: 'Claro' }));
     expect(document.documentElement).toHaveAttribute('data-theme', 'light');
     expect(window.localStorage.getItem(themeStorageKey)).toBe('light');
   });
@@ -95,29 +118,55 @@ describe('navegación y búsqueda global', () => {
     const nav = screen.getByRole('navigation', {
       name: 'Navegación principal',
     });
-    const toggle = screen.getByRole('button', { name: 'Modo oscuro' });
     expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
 
     for (const label of [
       'Alumnos',
+      'Copias',
+      'Ajustes',
       'Grupos y horarios',
       'Ausencias y recuperaciones',
       'Calendario del centro',
       'Agenda',
     ]) {
       await user.click(within(nav).getByRole('button', { name: label }));
-      expect(toggle).toBeVisible();
+      expect(
+        screen.getByRole('button', { name: 'Abrir menú de usuario' }),
+      ).toBeVisible();
       expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
     }
   });
 
-  it('usa modo claro ante una preferencia desconocida', () => {
+  it('usa la preferencia del sistema ante una preferencia desconocida', () => {
     window.localStorage.setItem(themeStorageKey, 'system');
     render(<App />);
 
     expect(document.documentElement).toHaveAttribute('data-theme', 'light');
-    expect(window.localStorage.getItem(themeStorageKey)).toBe('light');
+    expect(window.localStorage.getItem(themeStorageKey)).toBe('system');
+  });
+
+  it('sigue los cambios de prefers-color-scheme cuando el tema es Sistema', async () => {
+    let update: ((event: MediaQueryListEvent) => void) | undefined;
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: vi.fn(() => ({
+        matches: false,
+        addEventListener: (_type: string, listener: typeof update) => {
+          update = listener;
+        },
+        removeEventListener: vi.fn(),
+      })),
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(
+      screen.getByRole('button', { name: 'Abrir menú de usuario' }),
+    );
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+    await user.click(screen.getByRole('radio', { name: 'Sistema' }));
+
+    act(() => update?.({ matches: true } as MediaQueryListEvent));
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
   });
 
   it('abre Agenda al iniciar y permite navegar por las áreas del centro', async () => {
@@ -145,16 +194,32 @@ describe('navegación y búsqueda global', () => {
       ).getByRole('button', { name: 'Calendario del centro' }),
     );
     expect(screen.getByText('Contenido de calendario')).toBeInTheDocument();
+    await user.click(
+      within(screen.getByRole('navigation', { name: /principal/ })).getByRole(
+        'button',
+        { name: 'Copias' },
+      ),
+    );
+    expect(screen.getByText('Contenido de copias')).toBeInTheDocument();
+    await user.click(
+      within(screen.getByRole('navigation', { name: /principal/ })).getByRole(
+        'button',
+        { name: 'Ajustes' },
+      ),
+    );
+    expect(screen.getByText('Contenido de ajustes')).toBeInTheDocument();
   });
 
   it('busca con retraso y abre la ficha del alumno seleccionado', async () => {
     const user = userEvent.setup();
     render(<App />);
-    const input = screen.getByRole('textbox', { name: 'Buscar alumno' });
+    const input = screen.getByRole('textbox', {
+      name: 'Buscar alumno o grupo',
+    });
     await user.type(input, 'Ana');
 
     const result = await screen.findByRole('button', { name: /Ana García/ });
-    expect(apiMock.students).toHaveBeenCalledWith('Ana');
+    expect(apiMock.adminSearch).toHaveBeenCalledWith('Ana');
     await user.click(result);
 
     expect(
@@ -165,30 +230,34 @@ describe('navegación y búsqueda global', () => {
 
   it('muestra el estado vacío si la búsqueda no encuentra alumnos o falla la API', async () => {
     const user = userEvent.setup();
-    apiMock.students
-      .mockResolvedValueOnce([])
+    apiMock.adminSearch
+      .mockResolvedValueOnce({ students: [], groups: [] })
       .mockRejectedValueOnce(new Error('fallo'));
     render(<App />);
-    const input = screen.getByRole('textbox', { name: 'Buscar alumno' });
+    const input = screen.getByRole('textbox', {
+      name: 'Buscar alumno o grupo',
+    });
 
     await user.type(input, 'Desconocida');
     expect(
-      await screen.findByText('No se encontraron alumnos.'),
+      await screen.findByText('No se encontraron alumnos ni grupos.'),
     ).toBeInTheDocument();
 
     fireEvent.change(input, { target: { value: 'Otra' } });
-    expect(
-      await screen.findByText('No se encontraron alumnos.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo completar la búsqueda.',
+    );
     await waitFor(() =>
-      expect(apiMock.students).toHaveBeenLastCalledWith('Otra'),
+      expect(apiMock.adminSearch).toHaveBeenLastCalledWith('Otra'),
     );
   });
 
   it('borra el texto de búsqueda al cambiar manualmente de área', async () => {
     const user = userEvent.setup();
     render(<App />);
-    const input = screen.getByRole('textbox', { name: 'Buscar alumno' });
+    const input = screen.getByRole('textbox', {
+      name: 'Buscar alumno o grupo',
+    });
     await user.type(input, 'Ana');
     await screen.findByRole('button', { name: /Ana García/ });
     await user.click(
@@ -197,7 +266,9 @@ describe('navegación y búsqueda global', () => {
       ).getByRole('button', { name: 'Grupos y horarios' }),
     );
 
-    expect(input).toHaveValue('');
+    expect(
+      screen.getByRole('textbox', { name: 'Buscar alumno o grupo' }),
+    ).toHaveValue('');
     expect(screen.getByText('Contenido de grupos')).toBeInTheDocument();
   });
 });

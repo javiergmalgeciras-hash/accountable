@@ -13,6 +13,7 @@ const session: PilatesSession = {
   occupancy: 6,
   freeSeats: 2,
   status: 'Disponible',
+  classType: 'group',
   enabled: true,
   manual: false,
   group: {

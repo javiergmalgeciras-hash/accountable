@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -7,9 +8,13 @@ import { TEST_NOW } from '../e2e/clock.ts';
 const repositoryRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const apiUrl = 'http://127.0.0.1:8001/api/health';
 const webUrl = 'http://127.0.0.1:5174';
+const databasePath = `.cache/playwright-${process.pid}-${Date.now()}.sqlite`;
+const databaseUrl = `sqlite:///${databasePath}`;
 const backendEnv = {
   ...process.env,
-  PILATES_DATABASE_URL: 'sqlite:///./data/playwright.sqlite',
+  DATABASE_URL: databaseUrl,
+  PILATES_DATABASE_URL: databaseUrl,
+  PILATES_E2E_AUTH: '1',
   PILATES_TEST_NOW: TEST_NOW,
 };
 const serverProcesses = [];
@@ -87,6 +92,21 @@ async function run() {
     );
   }
 
+  const accountSetup = launch(
+    'uv',
+    ['run', 'python', '-m', 'scripts.prepare_e2e_accounts'],
+    { cwd: repositoryRoot, env: backendEnv },
+  );
+  const accountSetupResult = await new Promise((resolveExit, rejectExit) => {
+    accountSetup.once('error', rejectExit);
+    accountSetup.once('exit', (code, signal) => resolveExit({ code, signal }));
+  });
+  if (accountSetupResult.code !== 0) {
+    throw new Error(
+      `La preparación de identidades sintéticas falló (${accountSetupResult.signal ?? accountSetupResult.code}).`,
+    );
+  }
+
   const python =
     process.platform === 'win32'
       ? '.venv/Scripts/python.exe'
@@ -159,4 +179,5 @@ try {
   process.exitCode = 1;
 } finally {
   await Promise.all(serverProcesses.reverse().map(stop));
+  await rm(databasePath, { force: true });
 }

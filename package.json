@@ -9,6 +9,7 @@
     "test": "node scripts/run-tests.mjs",
     "test:frontend": "npm run test --workspace frontend",
     "test:backend": "node scripts/run-pytest.mjs",
+    "test:postgres": "node scripts/run-postgres-tests.mjs",
     "test:e2e": "npm run build --workspace frontend && node scripts/run-e2e.mjs",
     "test:hooks": "node scripts/test-codex-hooks.mjs",
     "e2e:prepare": "uv run python -m backend.app.seed --yes",

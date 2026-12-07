@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setAccessToken } from '../auth/session';
 import { api } from './client';
 
 function jsonResponse(body: unknown, status = 200) {
@@ -10,6 +11,7 @@ function jsonResponse(body: unknown, status = 200) {
 
 describe('cliente de la API', () => {
   afterEach(() => {
+    setAccessToken(null);
     vi.unstubAllGlobals();
   });
 
@@ -19,10 +21,23 @@ describe('cliente de la API', () => {
 
     await api.students();
     await api.students('Ana María & Berta');
-    await api.createStudent({ name: 'Ana', phone: null, groupIds: [3] });
+    await api.createStudent({
+      name: 'Ana',
+      phone: '+34612345678',
+      groupIds: [3],
+    });
     await api.updateStudent(4, { name: 'Ana', phone: '600', groupIds: [] });
     await api.deactivateStudent(4);
     await api.groups();
+    await api.groups('inicial');
+    await api.adminSearch('Ana & Reformer');
+    await api.recoveryPolicy();
+    await api.updateRecoveryPolicy({
+      noticeHours: 12,
+      recoveryDays: 10,
+      reason: 'Cambio',
+    });
+    await api.signOut();
     await api.createGroup({
       name: 'Matinal',
       level: 'Inicial',
@@ -60,6 +75,11 @@ describe('cliente de la API', () => {
       '/api/students/4',
       '/api/students/4',
       '/api/groups',
+      '/api/groups?q=inicial',
+      '/api/admin/search?q=Ana%20%26%20Reformer',
+      '/api/recovery-policy',
+      '/api/recovery-policy',
+      '/api/auth/sign-out',
       '/api/groups',
       '/api/groups/5',
       '/api/sessions?start=2026-11-18&end=2026-11-18',
@@ -75,18 +95,31 @@ describe('cliente de la API', () => {
     ]);
     expect(fetchMock.mock.calls[2]?.[1]).toMatchObject({
       method: 'POST',
-      body: JSON.stringify({ name: 'Ana', phone: null, groupIds: [3] }),
+      body: JSON.stringify({
+        name: 'Ana',
+        phone: '+34612345678',
+        groupIds: [3],
+      }),
     });
+    expect(fetchMock.mock.calls[9]?.[1]).toMatchObject({
+      method: 'PUT',
+      body: JSON.stringify({
+        noticeHours: 12,
+        recoveryDays: 10,
+        reason: 'Cambio',
+      }),
+    });
+    expect(fetchMock.mock.calls[10]?.[1]).toMatchObject({ method: 'POST' });
     expect(fetchMock.mock.calls[4]?.[1]).toMatchObject({ method: 'DELETE' });
-    expect(fetchMock.mock.calls[12]?.[1]).toMatchObject({
+    expect(fetchMock.mock.calls[17]?.[1]).toMatchObject({
       method: 'POST',
       body: JSON.stringify({ studentId: 4, sessionId: 9 }),
     });
-    expect(fetchMock.mock.calls[16]?.[1]).toMatchObject({
+    expect(fetchMock.mock.calls[21]?.[1]).toMatchObject({
       method: 'PUT',
       body: JSON.stringify({ isNonWorking: true, note: 'Festivo' }),
     });
-    expect(fetchMock.mock.calls[17]?.[1]).toMatchObject({
+    expect(fetchMock.mock.calls[22]?.[1]).toMatchObject({
       method: 'POST',
       body: JSON.stringify({ groupId: 5, startsAt: '2026-11-18T09:00:00' }),
     });
@@ -100,6 +133,21 @@ describe('cliente de la API', () => {
 
     expect(fetchMock).toHaveBeenCalledWith('/api/students', {
       headers: { 'Content-Type': 'application/json' },
+    });
+  });
+
+  it('envía el access token actual solo en el encabezado Authorization', async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => jsonResponse([]));
+    vi.stubGlobal('fetch', fetchMock);
+    setAccessToken('synthetic-access-token');
+
+    await api.students();
+
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer synthetic-access-token',
+      },
     });
   });
 

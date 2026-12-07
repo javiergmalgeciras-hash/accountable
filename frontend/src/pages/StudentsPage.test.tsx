@@ -17,7 +17,7 @@ vi.mock('../api/client', () => ({ api: apiMock }));
 const student: Student = {
   id: 8,
   name: 'Ana García',
-  phone: '600 123 456',
+  phone: '+34600123456',
   active: true,
   groupIds: [3],
 };
@@ -31,6 +31,7 @@ const group: Group = {
   startTime: '09:00',
   weeklySchedule: [{ weekday: 0, startTime: '09:00', durationMinutes: 60 }],
   recurrence: 'Semanal',
+  classType: 'group',
   capacity: 8,
   studentIds: [8],
   active: true,
@@ -66,7 +67,7 @@ describe('gestión de alumnos', () => {
     expect(apiMock.groups).toHaveBeenCalled();
   });
 
-  it('crea un alumno con nombre normalizado y teléfono opcional vacío', async () => {
+  it('crea un alumno con nombre normalizado y teléfono obligatorio', async () => {
     const user = userEvent.setup();
     render(<StudentsPage search="" />);
 
@@ -75,13 +76,13 @@ describe('gestión de alumnos', () => {
       screen.getByLabelText('Nombre', { selector: '#student-name' }),
       '  Beatriz   Sol ',
     );
-    await user.type(screen.getByLabelText(/Teléfono/), '   ');
+    await user.type(screen.getByLabelText('Teléfono'), '612 345 678');
     submitForm();
 
     await waitFor(() =>
       expect(apiMock.createStudent).toHaveBeenCalledWith({
         name: 'Beatriz Sol',
-        phone: null,
+        phone: '612 345 678',
         groupIds: [],
       }),
     );
@@ -90,7 +91,7 @@ describe('gestión de alumnos', () => {
     );
   });
 
-  it('valida nombres vacíos y duplicados normalizados antes de llamar a la API', async () => {
+  it('permite nombres repetidos y valida campos obligatorios', async () => {
     const user = userEvent.setup();
     render(<StudentsPage search="" />);
 
@@ -99,19 +100,15 @@ describe('gestión de alumnos', () => {
       screen.getByLabelText('Nombre', { selector: '#student-name' }),
       ' ana   garcía ',
     );
+    await user.type(screen.getByLabelText('Teléfono'), '612 345 679');
     submitForm();
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Ya existe un alumno con ese nombre.',
-    );
-    expect(apiMock.createStudent).not.toHaveBeenCalled();
+    await waitFor(() => expect(apiMock.createStudent).toHaveBeenCalled());
 
     await user.clear(
       screen.getByLabelText('Nombre', { selector: '#student-name' }),
     );
     submitForm();
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'El nombre del alumno es obligatorio.',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('obligatorio');
   });
 
   it('edita datos y asignaciones sin cambiar el identificador del alumno', async () => {
@@ -135,7 +132,7 @@ describe('gestión de alumnos', () => {
     await waitFor(() =>
       expect(apiMock.updateStudent).toHaveBeenCalledWith(8, {
         name: 'Ana G.',
-        phone: '600 123 456',
+        phone: '+34600123456',
         groupIds: [],
       }),
     );

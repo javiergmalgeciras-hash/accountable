@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 
 from backend.app.seed import seed_data
+from backend.app.services.common import as_local
 from backend.app.services.sessions import get_session
 
 
@@ -9,19 +10,26 @@ def test_health_and_local_json_api(client):
     assert health.status_code == 200
     assert health.json() == {"status": "ok", "mode": "local"}
     student = client.post(
-        "/api/students", json={"name": "Irene Ejemplo", "phone": "", "groupIds": []}
+        "/api/students",
+        json={"name": "Irene Ejemplo", "phone": "612 345 678", "groupIds": []},
     )
     assert student.status_code == 201
-    assert student.json()["phone"] is None
+    assert student.json()["phone"] == "+34612345678"
     assert (
         client.get(f"/api/students/{student.json()['id']}").json()["name"]
         == "Irene Ejemplo"
     )
-    duplicate = client.post(
-        "/api/students", json={"name": " IRENE   EJEMPLO ", "groupIds": []}
+    same_name = client.post(
+        "/api/students",
+        json={"name": " IRENE   EJEMPLO ", "phone": "+34612345679", "groupIds": []},
     )
-    assert duplicate.status_code == 409
-    assert "Ya existe" in duplicate.json()["detail"]
+    assert same_name.status_code == 201
+    duplicate_phone = client.post(
+        "/api/students",
+        json={"name": "Otra alumna", "phone": "612345678", "groupIds": []},
+    )
+    assert duplicate_phone.status_code == 409
+    assert "teléfono" in duplicate_phone.json()["detail"]
 
 
 def test_group_api_accepts_independent_weekday_durations_and_returns_generated_intervals(
@@ -106,7 +114,7 @@ def test_api_rejects_absence_outside_notice_window(client, engine, fixed_clock):
         if item["group"]["name"] == "Suelo intermedio"
         and not item["absences"]
         and timedelta()
-        < datetime.fromisoformat(item["startsAt"]) - now
+        < as_local(datetime.fromisoformat(item["startsAt"])) - now
         < timedelta(hours=24)
     )
     student_id = near["students"][0]["id"]
@@ -117,3 +125,40 @@ def test_api_rejects_absence_outside_notice_window(client, engine, fixed_clock):
     assert response.status_code == 422
     assert "24 horas" in response.json()["detail"]
     assert get_session(engine, near["id"])["occupancy"] == before
+
+
+def test_search_matches_students_and_groups_case_insensitively(client, engine):
+    seed_data(engine)
+    phone_matches = client.get("/api/students", params={"q": "600 000 007"})
+    assert phone_matches.status_code == 200
+    assert [student["name"] for student in phone_matches.json()] == [
+        "Alumna de prueba 07"
+    ]
+    group_matches = client.get("/api/groups", params={"q": "REFORMER AVANZADO"})
+    assert group_matches.status_code == 200
+    assert [group["name"] for group in group_matches.json()] == [
+        "Reformer avanzado",
+        "Reformer avanzado tarde",
+    ]
+
+
+def test_quick_absence_only_lists_selected_students_future_classes(
+    client, engine, fixed_clock
+):
+    seed_data(engine, fixed_clock)
+    response = client.get("/api/students/1/sessions")
+    assert response.status_code == 200
+    sessions = response.json()
+    assert sessions
+    assert all(
+        as_local(datetime.fromisoformat(session["startsAt"])) > fixed_clock
+        for session in sessions
+    )
+    assert all(
+        any(student["id"] == 1 for student in session["students"])
+        for session in sessions
+    )
+    assert all(
+        not any(absence["studentId"] == 1 for absence in session["absences"])
+        for session in sessions
+    )

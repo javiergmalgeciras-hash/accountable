@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
 import type { Locator } from '@playwright/test';
 import { TEST_NOW } from './clock';
+import { bearerHeaders, signIn } from './auth-helper';
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date(TEST_NOW));
+  await signIn(page);
 });
 
 function testToday(): Date {
@@ -59,12 +61,12 @@ test('modo oscuro se alterna, persiste tras recargar y captura Agenda en ambos m
   page,
 }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
+  await page.evaluate(() => localStorage.setItem('belen-pilates-theme', 'light'));
   await page.goto('/');
 
   const root = page.locator('html');
-  const toggle = page.getByRole('button', { name: 'Modo oscuro' });
+  const userMenu = page.getByRole('button', { name: 'Abrir menú de usuario' });
   await expect(root).toHaveAttribute('data-theme', 'light');
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(
     page.getByRole('heading', { name: 'Sesiones de hoy' }),
   ).toBeVisible();
@@ -74,9 +76,9 @@ test('modo oscuro se alterna, persiste tras recargar y captura Agenda en ambos m
     fullPage: true,
   });
 
-  await toggle.click();
+  await userMenu.click();
+  await page.getByRole('radio', { name: 'Oscuro' }).click();
   await expect(root).toHaveAttribute('data-theme', 'dark');
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 
   const navigation = page.getByRole('navigation', {
     name: 'Navegación principal',
@@ -89,7 +91,7 @@ test('modo oscuro se alterna, persiste tras recargar y captura Agenda en ambos m
     'Agenda',
   ]) {
     await navigation.getByRole('button', { name: label }).click();
-    await expect(toggle).toBeVisible();
+    await expect(userMenu).toBeVisible();
     await expect(root).toHaveAttribute('data-theme', 'dark');
   }
 
@@ -138,8 +140,8 @@ test('modo oscuro se alterna, persiste tras recargar y captura Agenda en ambos m
     )
     .toBe('rgb(41, 81, 120)');
 
-  await toggle.hover();
-  await expectTextContrast(toggle);
+  await userMenu.hover();
+  await expectTextContrast(userMenu);
   const student = page.locator('.student-item').first();
   await student.getByRole('button', { name: 'Editar' }).click();
   const secondaryButton = page.getByRole('button', {
@@ -150,7 +152,8 @@ test('modo oscuro se alterna, persiste tras recargar y captura Agenda en ambos m
   await expectTextContrast(secondaryButton);
   await secondaryButton.click();
 
-  await toggle.click();
+  await userMenu.click();
+  await page.getByRole('radio', { name: 'Claro' }).click();
   await expect(root).toHaveAttribute('data-theme', 'light');
   await primaryButton.hover();
   await expectTextContrast(primaryButton);
@@ -189,7 +192,7 @@ test('agenda cambia entre vistas de día y semana y comunica ocupación', async 
   ).toBeVisible();
 });
 
-test('alumnos se crean sin teléfono, se buscan, se editan y rechazan duplicados normalizados', async ({
+test('alumnos con teléfono obligatorio se buscan, se editan y rechazan teléfonos duplicados', async ({
   page,
 }) => {
   const original = 'Alumna e2e Cobalto';
@@ -197,11 +200,12 @@ test('alumnos se crean sin teléfono, se buscan, se editan y rechazan duplicados
   await page.goto('/');
   await page.getByRole('button', { name: 'Alumnos', exact: true }).click();
   await page.getByLabel('Nombre', { exact: true }).fill(original);
+  await page.getByLabel('Teléfono', { exact: true }).fill('+34611112222');
   await page.getByRole('checkbox', { name: /Reformer mañana/ }).check();
   await page.getByRole('button', { name: 'Crear alumno' }).click();
   await expect(page.getByText(original)).toBeVisible();
-  await expect(page.getByText('Sin teléfono')).toBeVisible();
-  await page.getByRole('textbox', { name: 'Buscar alumno' }).fill('Cobalto');
+  await expect(page.getByText('+34611112222')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Buscar alumno o grupo' }).fill('Cobalto');
   const row = page.locator('.student-item').filter({ hasText: original });
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: 'Editar' }).click();
@@ -210,9 +214,8 @@ test('alumnos se crean sin teléfono, se buscan, se editan y rechazan duplicados
   const updatedRow = page.locator('.student-item').filter({ hasText: edited });
   await expect(updatedRow).toBeVisible();
   await expect(updatedRow.getByText('Reformer mañana')).toBeVisible();
-  await page
-    .getByLabel('Nombre', { exact: true })
-    .fill('  ALUMNA   E2E COBALTO NORTE ');
+  await page.getByLabel('Nombre', { exact: true }).fill('Otra alumna sintética');
+  await page.getByLabel('Teléfono', { exact: true }).fill('+34611112222');
   await page.getByRole('button', { name: 'Crear alumno' }).click();
   await expect(page.getByRole('alert')).toContainText('Ya existe un alumno');
 });
@@ -311,6 +314,7 @@ test('ausencia válida libera plaza y una solicitud con menos de 24 horas no cam
   const targetDay = dayKey(targetDate);
   const listed = await page.request.get(
     `/api/sessions?start=${targetDay}&end=${targetDay}`,
+    { headers: await bearerHeaders(page) },
   );
   const sessions = (await listed.json()) as {
     id: number;
@@ -348,6 +352,7 @@ test('ausencia válida libera plaza y una solicitud con menos de 24 horas no cam
   const tomorrowKey = dayKey(addDays(testToday(), 1));
   const nearResponse = await page.request.get(
     `/api/sessions?start=${todayKey}&end=${tomorrowKey}`,
+    { headers: await bearerHeaders(page) },
   );
   const nearSessions = (await nearResponse.json()) as {
     id: number;
@@ -397,7 +402,9 @@ test('ausencia válida libera plaza y una solicitud con menos de 24 horas no cam
   await registerButton.click();
   await page.getByRole('button', { name: 'Confirmar ausencia' }).click();
   await expect(page.getByRole('alert')).toContainText('24 horas');
-  const after = await page.request.get(`/api/sessions/${nearSession.id}`);
+  const after = await page.request.get(`/api/sessions/${nearSession.id}`, {
+    headers: await bearerHeaders(page),
+  });
   expect((await after.json()).occupancy).toBe(before);
   expect(freeStudent.id).toBeTruthy();
 });
@@ -480,7 +487,7 @@ test('navegación móvil mantiene cinco accesos táctiles y el foco visible', as
     name: 'Navegación móvil',
   });
   await expect(mobileNavigation).toBeVisible();
-  await expect(mobileNavigation.getByRole('button')).toHaveCount(5);
+  await expect(mobileNavigation.getByRole('button')).toHaveCount(7);
   await mobileNavigation.getByRole('button', { name: /Alumnos/ }).click();
   await expect(
     page.getByRole('heading', { name: 'Alumnos', level: 1 }),

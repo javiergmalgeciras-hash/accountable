@@ -1,7 +1,8 @@
 import os
 import re
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from threading import RLock
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import Engine
 
@@ -13,6 +14,10 @@ class DomainError(Exception):
 
 
 MUTATION_LOCK = RLock()
+try:
+    BUSINESS_ZONE = ZoneInfo("Europe/Madrid")
+except ZoneInfoNotFoundError:
+    BUSINESS_ZONE = datetime.now().astimezone().tzinfo or UTC
 
 
 def normalize_name(value: str) -> str:
@@ -29,7 +34,9 @@ def clean_required(value: str, label: str, limit: int = 120) -> str:
 
 
 def as_local(value: datetime) -> datetime:
-    return value.astimezone().replace(tzinfo=None) if value.tzinfo else value
+    return (
+        value.astimezone(BUSINESS_ZONE).replace(tzinfo=None) if value.tzinfo else value
+    )
 
 
 def now_local() -> datetime:
@@ -37,11 +44,12 @@ def now_local() -> datetime:
     test_now = os.getenv("PILATES_TEST_NOW")
     if test_now:
         return as_local(datetime.fromisoformat(test_now)).replace(microsecond=0)
-    return datetime.now().replace(microsecond=0)
+    return datetime.now(BUSINESS_ZONE).replace(tzinfo=None, microsecond=0)
 
 
 def to_iso(value: datetime) -> str:
-    return as_local(value).isoformat()
+    local = value.replace(tzinfo=BUSINESS_ZONE) if value.tzinfo is None else value
+    return local.astimezone(BUSINESS_ZONE).isoformat()
 
 
 def next_occurrences(weekday: int, start: date, days: int = 42) -> list[date]:

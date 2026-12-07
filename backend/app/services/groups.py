@@ -4,10 +4,13 @@ from typing import NotRequired, TypedDict
 from sqlalchemy import delete, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
+from backend.app.db_context import Actor
+from backend.app.services.audit import write_event
 from backend.app.services.common import (
     MUTATION_LOCK,
     DomainError,
     clean_required,
+    normalize_name,
     now_local,
     parse_time,
 )
@@ -34,6 +37,9 @@ class RecurrenceValues(TypedDict):
     weekday: int
     start_time: str
     capacity: int
+    class_type: str
+    end_date: date | None
+    one_off_date: date | None
     duration_minutes: NotRequired[int | None]
     weekly_schedule: NotRequired[list[WeeklyScheduleEntry]]
 
@@ -45,19 +51,15 @@ class ValidatedGroupValues(RecurrenceValues):
     recurrence: str
 
 
-def _validate(
-    payload: dict, student_count: int, *, legacy_duration_days: set[int] | None = None
-) -> ValidatedGroupValues:
-    name = clean_required(payload["name"], "El nombre del grupo")
-    level = clean_required(payload["level"], "El nivel", 40)
-    modality = clean_required(payload["modality"], "La modalidad", 40)
+def _validated_schedule(
+    payload: dict, legacy_duration_days: set[int] | None
+) -> list[WeeklyScheduleEntry]:
     schedule_payload = payload.get("weeklySchedule")
     has_weekly_schedule = schedule_payload is not None
     if schedule_payload is None:
         schedule_payload = [
             {"weekday": payload.get("weekday"), "startTime": payload.get("startTime")}
         ]
-    capacity = payload.get("capacity")
     if not isinstance(schedule_payload, list) or not 1 <= len(schedule_payload) <= 7:
         raise DomainError("Selecciona al menos un día para el horario semanal.")
     schedule: list[WeeklyScheduleEntry] = []
@@ -100,23 +102,78 @@ def _validate(
             }
         )
     schedule.sort(key=lambda item: item["weekday"])
-    first_schedule = schedule[0]
+    return schedule
+
+
+def _validated_capacity(payload: dict, student_count: int) -> tuple[int, str]:
+    capacity = payload.get("capacity")
     if not isinstance(capacity, int) or not 1 <= capacity <= 50:
         raise DomainError("El aforo debe estar entre 1 y 50.")
+    class_type = payload.get("classType") or (
+        "individual" if capacity == 1 else "group"
+    )
+    if class_type not in {"individual", "group"}:
+        raise DomainError("El tipo de clase no es válido.")
+    if (class_type == "individual" and capacity != 1) or (
+        class_type == "group" and capacity < 2
+    ):
+        raise DomainError(
+            "Las clases individuales tienen aforo 1; los grupos, más de 1."
+        )
     if student_count > capacity:
         raise DomainError(
             "El aforo no puede ser menor que el número de alumnos asignados."
         )
-    if payload.get("recurrence", "Semanal") != "Semanal":
-        raise DomainError("La única recurrencia disponible en esta fase es semanal.")
+    return capacity, class_type
+
+
+def _parse_optional_date(value, label: str) -> date | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str):
+        try:
+            return date.fromisoformat(value)
+        except ValueError as exc:
+            raise DomainError(f"La fecha {label} no es válida.") from exc
+    raise DomainError(f"La fecha {label} no es válida.")
+
+
+def _validate(
+    payload: dict, student_count: int, *, legacy_duration_days: set[int] | None = None
+) -> ValidatedGroupValues:
+    name = clean_required(payload["name"], "El nombre del grupo")
+    level = clean_required(payload["level"], "El nivel", 40)
+    modality = clean_required(payload["modality"], "La modalidad", 40)
+    schedule = _validated_schedule(payload, legacy_duration_days)
+    first_schedule = schedule[0]
+    capacity, class_type = _validated_capacity(payload, student_count)
+    recurrence = payload.get("recurrence", "Semanal")
+    if recurrence not in {"Semanal", "Puntual"}:
+        raise DomainError("Selecciona una clase semanal o puntual.")
+
+    end_date = _parse_optional_date(payload.get("endDate"), "final")
+    one_off_date = _parse_optional_date(payload.get("oneOffDate"), "de la clase")
+    if recurrence == "Puntual" and one_off_date is None:
+        raise DomainError("Indica la fecha de la clase puntual.")
+    if recurrence == "Puntual" and len(schedule) != 1:
+        raise DomainError("Una clase puntual debe tener un único horario.")
+    if recurrence == "Semanal" and one_off_date is not None:
+        raise DomainError("La fecha puntual solo corresponde a una clase puntual.")
     return {
         "name": name,
         "level": level,
         "modality": modality,
         "weekday": first_schedule["weekday"],
         "start_time": first_schedule["start_time"],
-        "recurrence": "Semanal",
+        "recurrence": recurrence,
         "capacity": capacity,
+        "class_type": class_type,
+        "end_date": end_date,
+        "one_off_date": one_off_date,
         "weekly_schedule": schedule,
     }
 
@@ -148,7 +205,9 @@ def _make_session(
     duration_minutes: int | None = None,
 ) -> int:
     group = conn.execute(
-        select(groups.c.level, groups.c.modality).where(groups.c.id == group_id)
+        select(groups.c.level, groups.c.modality, groups.c.class_type).where(
+            groups.c.id == group_id
+        )
     ).one()
     result = conn.execute(
         insert(sessions).values(
@@ -157,6 +216,7 @@ def _make_session(
             duration_minutes=duration_minutes,
             level=group.level,
             modality=group.modality,
+            class_type=group.class_type,
             capacity=capacity,
             enabled=True,
             manual=manual,
@@ -202,8 +262,30 @@ def _make_recurrence(
         item["weekday"]: (parse_time(item["start_time"]), item["duration_minutes"])
         for item in schedule
     }
+    if values.get("recurrence", "Semanal") == "Puntual":
+        start_time, duration_minutes = next(iter(schedule_by_day.values()))
+        one_off_day = values.get("one_off_date")
+        if one_off_day is not None:
+            starts_at = datetime.combine(one_off_day, start_time)
+            if not conn.execute(
+                select(sessions.c.id).where(
+                    sessions.c.group_id == group_id,
+                    sessions.c.starts_at == starts_at,
+                )
+            ).first():
+                _make_session(
+                    conn,
+                    group_id,
+                    starts_at,
+                    values["capacity"],
+                    duration_minutes=duration_minutes,
+                )
+        return
     for offset in range(days):
         day = from_day + timedelta(days=offset)
+        end_date = values.get("end_date")
+        if end_date is not None and day > end_date:
+            continue
         occurrence = schedule_by_day.get(day.weekday())
         if occurrence is None:
             continue
@@ -283,13 +365,17 @@ def _detail(conn, group_id: int) -> dict:
         "startTime": schedule[0]["startTime"],
         "weeklySchedule": schedule,
         "recurrence": row.recurrence,
+        "endDate": row.end_date.isoformat() if row.end_date else None,
+        "oneOffDate": row.one_off_date.isoformat() if row.one_off_date else None,
+        "classType": row.class_type,
         "capacity": row.capacity,
         "studentIds": ids,
         "active": row.active,
     }
 
 
-def list_groups(engine) -> list[dict]:
+def list_groups(engine, search: str = "") -> list[dict]:
+    term = normalize_name(search)
     with engine.connect() as conn:
         ids = (
             conn.execute(
@@ -300,7 +386,17 @@ def list_groups(engine) -> list[dict]:
             .scalars()
             .all()
         )
-        return [_detail(conn, group_id) for group_id in ids]
+        result = [_detail(conn, group_id) for group_id in ids]
+        if not term:
+            return result
+        return [
+            group
+            for group in result
+            if any(
+                term in normalize_name(str(group[field]))
+                for field in ("name", "level", "modality")
+            )
+        ]
 
 
 def create_group(engine, payload: dict) -> dict:
@@ -328,8 +424,19 @@ def create_group(engine, payload: dict) -> dict:
         return _detail(conn, group_id)
 
 
-def update_group(engine, group_id: int, payload: dict) -> dict:
+def update_group(
+    engine,
+    group_id: int,
+    payload: dict,
+    *,
+    audit_actor: Actor | None = None,
+    audit_reason: str | None = None,
+) -> dict:
     student_ids = payload.get("studentIds", [])
+    if audit_actor and audit_actor.role != "administrator":
+        raise DomainError("Esta corrección requiere una cuenta Administradora.", 403)
+    if audit_actor and not (audit_reason or "").strip():
+        raise DomainError("Indica el motivo de la corrección.")
     with MUTATION_LOCK, engine.begin() as conn:
         existing = (
             conn.execute(select(groups).where(groups.c.id == group_id))
@@ -338,6 +445,7 @@ def update_group(engine, group_id: int, payload: dict) -> dict:
         )
         if not existing:
             raise DomainError("No se encontró el grupo.", 404)
+        before = _detail(conn, group_id) if audit_actor else None
         chosen = _student_ids(conn, student_ids)
         existing_schedule = conn.execute(
             select(
@@ -353,31 +461,31 @@ def update_group(engine, group_id: int, payload: dict) -> dict:
         values = _validate(
             payload, len(chosen), legacy_duration_days=legacy_duration_days
         )
-        occupancy_query = select(sessions.c.id, sessions.c.capacity).where(
+        occupancy_query = select(sessions.c.id, sessions.c.manual).where(
             sessions.c.group_id == group_id, sessions.c.starts_at > now_local()
         )
-        for session_id, _capacity in conn.execute(occupancy_query):
-            excused = set(
-                conn.execute(
-                    select(absences.c.student_id).where(
-                        absences.c.session_id == session_id,
-                        absences.c.status == "accepted",
+        for session_id, manual in conn.execute(occupancy_query):
+            referenced = _has_booking_links(conn, session_id)
+            if manual or referenced:
+                occupied, _old_capacity = occupancy(engine, session_id, conn=conn)
+            else:
+                excused = set(
+                    conn.execute(
+                        select(absences.c.student_id).where(
+                            absences.c.session_id == session_id,
+                            absences.c.status == "accepted",
+                        )
                     )
+                    .scalars()
+                    .all()
                 )
-                .scalars()
-                .all()
-            )
-            booked_recoveries = (
-                conn.execute(
+                booked_recoveries = conn.execute(
                     select(recoveries.c.id).where(
                         recoveries.c.session_id == session_id,
                         recoveries.c.status == "confirmed",
                     )
-                )
-                .scalars()
-                .all()
-            )
-            occupied = len(set(chosen) - excused) + len(booked_recoveries)
+                ).all()
+                occupied = len(set(chosen) - excused) + len(booked_recoveries)
             if occupied > values["capacity"]:
                 raise DomainError(
                     "El aforo no puede quedar por debajo de la ocupación de una sesión futura.",
@@ -402,32 +510,13 @@ def update_group(engine, group_id: int, payload: dict) -> dict:
             )
 
         old_future = conn.execute(
-            select(sessions.c.id, sessions.c.starts_at).where(
+            select(sessions.c.id, sessions.c.manual).where(
                 sessions.c.group_id == group_id,
                 sessions.c.starts_at > now_local(),
-                sessions.c.manual.is_(False),
             )
         ).all()
-        for session_id, starts_at in old_future:
-            referenced = (
-                conn.execute(
-                    select(absences.c.id)
-                    .where(absences.c.session_id == session_id)
-                    .limit(1)
-                ).first()
-                or conn.execute(
-                    select(recoveries.c.id)
-                    .where(recoveries.c.session_id == session_id)
-                    .limit(1)
-                ).first()
-            )
-            if referenced:
-                # Keep the session ID, date and interval stable because bookings point to this concrete class.
-                conn.execute(
-                    update(sessions)
-                    .where(sessions.c.id == session_id)
-                    .values(capacity=values["capacity"])
-                )
+        for session_id, manual in old_future:
+            if manual or _has_booking_links(conn, session_id):
                 continue
             conn.execute(
                 delete(session_students).where(
@@ -436,16 +525,14 @@ def update_group(engine, group_id: int, payload: dict) -> dict:
             )
             conn.execute(delete(sessions).where(sessions.c.id == session_id))
         _make_recurrence(conn, group_id, values, now_local().date())
-        upcoming = (
-            conn.execute(
-                select(sessions.c.id).where(
-                    sessions.c.group_id == group_id, sessions.c.starts_at > now_local()
-                )
+        upcoming = conn.execute(
+            select(sessions.c.id, sessions.c.manual).where(
+                sessions.c.group_id == group_id, sessions.c.starts_at > now_local()
             )
-            .scalars()
-            .all()
-        )
-        for session_id in upcoming:
+        ).all()
+        for session_id, manual in upcoming:
+            if manual or _has_booking_links(conn, session_id):
+                continue
             conn.execute(
                 update(sessions)
                 .where(sessions.c.id == session_id)
@@ -454,5 +541,27 @@ def update_group(engine, group_id: int, payload: dict) -> dict:
             refresh_roster(conn, session_id, chosen)
             # Roster changes can interact with preserved absences and recovery bookings.
             occupancy(engine, session_id, conn=conn)
+        if audit_actor:
+            after = _detail(conn, group_id)
+            write_event(
+                conn,
+                audit_actor,
+                action="group_corrected",
+                entity_type="group",
+                entity_id=group_id,
+                reason=audit_reason or "",
+                before=before,
+                after=after,
+            )
     with engine.connect() as conn:
         return _detail(conn, group_id)
+
+
+def _has_booking_links(conn, session_id: int) -> bool:
+    absence = conn.execute(
+        select(absences.c.id).where(absences.c.session_id == session_id).limit(1)
+    ).first()
+    recovery = conn.execute(
+        select(recoveries.c.id).where(recoveries.c.session_id == session_id).limit(1)
+    ).first()
+    return absence is not None or recovery is not None

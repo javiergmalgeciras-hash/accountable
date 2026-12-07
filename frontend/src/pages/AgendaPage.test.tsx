@@ -18,6 +18,7 @@ function makeSession(startsAt: string): PilatesSession {
     occupancy: 1,
     freeSeats: 7,
     status: 'Disponible',
+    classType: 'group',
     enabled: true,
     manual: false,
     group: {

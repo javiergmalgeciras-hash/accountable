@@ -1,54 +1,80 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
-import { api } from './api/client';
+import { useAuth, AuthProvider } from './auth/AuthProvider';
 import { AgendaPage } from './pages/AgendaPage';
 import { StudentsPage } from './pages/StudentsPage';
 import { GroupsPage } from './pages/GroupsPage';
 import { AbsencesPage } from './pages/AbsencesPage';
 import { CalendarPage } from './pages/CalendarPage';
-import type { Student } from './types';
+import { StudioSettingsPage } from './pages/StudioSettingsPage';
+import { ExportPanel } from './components/ExportPanel';
+import { GlobalSearch } from './components/GlobalSearch';
+import { UserMenu, type ThemePreference } from './components/UserMenu';
+import { StudentPortalPage } from './pages/StudentPortalPage';
+import { SignInPage } from './pages/SignInPage';
+import { InitialPasswordPage } from './pages/InitialPasswordPage';
 
-type Page = 'agenda' | 'students' | 'groups' | 'absences' | 'calendar';
-type Theme = 'light' | 'dark';
-
+type Page =
+  | 'agenda'
+  | 'students'
+  | 'groups'
+  | 'absences'
+  | 'calendar'
+  | 'settings'
+  | 'exports';
 const THEME_STORAGE_KEY = 'belen-pilates-theme';
 
-function readThemePreference(): Theme {
-  if (typeof window === 'undefined') return 'light';
+function readThemePreference(): ThemePreference {
+  if (typeof window === 'undefined') return 'system';
 
   try {
-    return window.localStorage.getItem(THEME_STORAGE_KEY) === 'dark'
-      ? 'dark'
-      : 'light';
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    return saved === 'light' || saved === 'dark' || saved === 'system'
+      ? saved
+      : 'system';
   } catch (error) {
     console.warn('No se pudo leer la preferencia de apariencia.', error);
-    return 'light';
+    return 'system';
   }
 }
 
 const navigation: { id: Page; label: string; symbol: string }[] = [
+  { id: 'exports', label: 'Copias', symbol: '⇩' },
   { id: 'agenda', label: 'Agenda', symbol: '◷' },
   { id: 'students', label: 'Alumnos', symbol: '○' },
   { id: 'groups', label: 'Grupos y horarios', symbol: '▦' },
   { id: 'absences', label: 'Ausencias y recuperaciones', symbol: '↻' },
   { id: 'calendar', label: 'Calendario del centro', symbol: '▤' },
+  { id: 'settings', label: 'Ajustes', symbol: '⚙' },
 ];
 
-export default function App() {
+function AppContent() {
+  const auth = useAuth();
   const [page, setPage] = useState<Page>('agenda');
-  const [theme, setTheme] = useState<Theme>(readThemePreference);
+  const [theme, setTheme] = useState<ThemePreference>(readThemePreference);
+  const [systemDark, setSystemDark] = useState(() =>
+    typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)').matches
+      : false,
+  );
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [agendaView, setAgendaView] = useState<'day' | 'week'>('day');
   const [search, setSearch] = useState('');
-  const [searchResults, setSearchResults] = useState<{
-    query: string;
-    students: Student[];
-  } | null>(null);
-  const query = search.trim();
-  const matches = searchResults?.query === query ? searchResults.students : [];
+  const [searchReset, setSearchReset] = useState(0);
+
+  const appliedTheme =
+    theme === 'system' ? (systemDark ? 'dark' : 'light') : theme;
 
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    document.documentElement.dataset.theme = appliedTheme;
+  }, [appliedTheme]);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia('(prefers-color-scheme: dark)');
+    const update = (event: MediaQueryListEvent) => setSystemDark(event.matches);
+    query.addEventListener?.('change', update);
+    return () => query.removeEventListener?.('change', update);
+  }, []);
 
   useEffect(() => {
     try {
@@ -58,24 +84,49 @@ export default function App() {
     }
   }, [theme]);
 
-  useEffect(() => {
-    if (!query) return;
-    let active = true;
-    const timer = window.setTimeout(() => {
-      void api
-        .students(query)
-        .then((result) => {
-          if (active) setSearchResults({ query, students: result.slice(0, 6) });
-        })
-        .catch(() => {
-          if (active) setSearchResults({ query, students: [] });
-        });
-    }, 180);
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [query]);
+  function clearSearch() {
+    setSearch('');
+    setSearchReset((value) => value + 1);
+  }
+
+  if (auth.status === 'loading') {
+    return (
+      <main className="auth-page">
+        <p role="status">Comprobando la sesión…</p>
+      </main>
+    );
+  }
+  if (auth.status === 'signedOut' || !auth.actor) {
+    return <SignInPage onSignIn={auth.signIn} />;
+  }
+  if (auth.actor.mustChangePassword) {
+    return (
+      <InitialPasswordPage onChangePassword={auth.changeInitialPassword} />
+    );
+  }
+  if (auth.actor.role === 'student') {
+    return (
+      <div className="student-app-shell">
+        <header className="student-topbar">
+          <a className="brand" href="/">
+            <img src="/assets/brand/logo.webp" alt="" />
+            <span>
+              <strong>Belén Pilates</strong>
+              <small>Tu espacio</small>
+            </span>
+          </a>
+          <UserMenu
+            name={auth.actor.email}
+            userRole="Alumno"
+            theme={theme}
+            onThemeChange={setTheme}
+            onSignOut={auth.signOut}
+          />
+        </header>
+        <StudentPortalPage />
+      </div>
+    );
+  }
 
   return (
     <div className="app-shell">
@@ -103,7 +154,7 @@ export default function App() {
               aria-current={page === item.id ? 'page' : undefined}
               onClick={() => {
                 setPage(item.id);
-                setSearch('');
+                clearSearch();
               }}
             >
               <span className="nav-symbol" aria-hidden="true">
@@ -120,63 +171,25 @@ export default function App() {
       </aside>
       <main className="main-area">
         <header className="topbar">
-          <div className="global-search-wrap">
-            <label className="search-box">
-              <span className="search-icon" aria-hidden="true" />
-              <input
-                aria-label="Buscar alumno"
-                placeholder="Buscar alumno"
-                value={search}
-                onFocus={() => setPage('students')}
-                onChange={(event) => {
-                  setSearch(event.target.value);
-                  setPage('students');
-                }}
-              />
-            </label>
-            {query && (
-              <div className="search-results">
-                {matches.length ? (
-                  matches.map((student) => (
-                    <button
-                      key={student.id}
-                      type="button"
-                      onClick={() => {
-                        setSearch(student.name);
-                        setPage('students');
-                      }}
-                    >
-                      <strong>{student.name}</strong>
-                      <span>{student.phone || 'Sin teléfono'}</span>
-                    </button>
-                  ))
-                ) : (
-                  <p>No se encontraron alumnos.</p>
-                )}
-              </div>
-            )}
-          </div>
-          <button
-            type="button"
-            className="theme-toggle"
-            aria-label="Modo oscuro"
-            aria-pressed={theme === 'dark'}
-            onClick={() =>
-              setTheme((current) => (current === 'dark' ? 'light' : 'dark'))
-            }
-          >
-            <span className="theme-toggle-icon" aria-hidden="true">
-              {theme === 'dark' ? '☀' : '◐'}
-            </span>
-            <span>Modo oscuro</span>
-          </button>
-          <div className="admin-chip">
-            <img src="/assets/brand/logo.webp" alt="" />
-            <span>
-              <strong>Belén Pilates</strong>
-              <small>Administración</small>
-            </span>
-          </div>
+          <GlobalSearch
+            key={searchReset}
+            onFocus={() => setPage('students')}
+            onChooseStudent={(student) => {
+              setSearch(student.name);
+              setPage('students');
+            }}
+            onChooseGroup={() => {
+              setSearch('');
+              setPage('groups');
+            }}
+          />
+          <UserMenu
+            name={auth.actor.email}
+            userRole="Administradora"
+            theme={theme}
+            onThemeChange={setTheme}
+            onSignOut={auth.signOut}
+          />
         </header>
         {page === 'agenda' && (
           <AgendaPage
@@ -191,6 +204,8 @@ export default function App() {
         {page === 'groups' && <GroupsPage />}
         {page === 'absences' && <AbsencesPage />}
         {page === 'calendar' && <CalendarPage />}
+        {page === 'settings' && <StudioSettingsPage />}
+        {page === 'exports' && <ExportPanel />}
       </main>
       <nav className="mobile-nav" aria-label="Navegación móvil">
         {navigation.map((item) => (
@@ -201,7 +216,7 @@ export default function App() {
             aria-current={page === item.id ? 'page' : undefined}
             onClick={() => {
               setPage(item.id);
-              setSearch('');
+              clearSearch();
             }}
           >
             <span aria-hidden="true">{item.symbol}</span>
@@ -218,5 +233,13 @@ export default function App() {
         ))}
       </nav>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 }

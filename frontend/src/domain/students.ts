@@ -6,26 +6,13 @@ export function normalizeStudentName(name: string): string {
 
 export function normalizeOptionalPhone(
   phone: string | null | undefined,
-): string | null {
-  return phone?.trim() || null;
+): string {
+  return phone?.trim() ?? '';
 }
 
-export function validateStudentName(
-  name: string,
-  students: Student[],
-  editingId?: number,
-): string | null {
+export function validateStudentName(name: string): string | null {
   if (!normalizeStudentName(name))
     return 'El nombre del alumno es obligatorio.';
-  const normalized = normalizeStudentName(name);
-  if (
-    students.some(
-      (student) =>
-        student.id !== editingId &&
-        normalizeStudentName(student.name) === normalized,
-    )
-  )
-    return 'Ya existe un alumno con ese nombre.';
   return null;
 }
 

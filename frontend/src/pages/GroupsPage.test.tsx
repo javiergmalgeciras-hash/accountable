@@ -17,7 +17,7 @@ vi.mock('../api/client', () => ({ api: apiMock }));
 const student: Student = {
   id: 7,
   name: 'Alumna de prueba',
-  phone: null,
+  phone: '+34612345678',
   active: true,
   groupIds: [],
 };
@@ -34,6 +34,7 @@ const existingGroup: Group = {
     { weekday: 2, startTime: '11:00', durationMinutes: 75 },
   ],
   recurrence: 'Semanal',
+  classType: 'group',
   capacity: 8,
   studentIds: [],
   active: true,

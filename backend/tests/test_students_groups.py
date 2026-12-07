@@ -1,4 +1,5 @@
-from datetime import timedelta
+from datetime import date, timedelta
+from itertools import count
 
 import pytest
 from sqlalchemy import insert, select, update
@@ -13,7 +14,9 @@ from backend.app.services.common import DomainError
 from backend.app.services.groups import create_group, list_groups, update_group
 from backend.app.services.sessions import get_session, occupancy
 from backend.app.services.students import (
-    create_student,
+    create_student as _service_create_student,
+)
+from backend.app.services.students import (
     deactivate_student,
     get_student,
     update_student,
@@ -25,6 +28,14 @@ from backend.app.tables import (
     session_students,
     sessions,
 )
+
+_test_phone_numbers = count(1)
+
+
+def create_student(engine, payload):
+    values = {**payload}
+    values.setdefault("phone", f"600000{next(_test_phone_numbers):03d}")
+    return _service_create_student(engine, values)
 
 
 def group_payload(**changes):
@@ -42,9 +53,11 @@ def group_payload(**changes):
     return values
 
 
-def test_student_crud_optional_phone_and_stable_group_references(engine):
+def test_student_crud_normalizes_required_phone_and_keeps_stable_group_references(
+    engine,
+):
     first = create_student(
-        engine, {"name": " Ana   Pérez ", "phone": "", "groupIds": []}
+        engine, {"name": " Ana   Pérez ", "phone": "600 123 456", "groupIds": []}
     )
     group = create_group(engine, group_payload(studentIds=[first["id"]]))
     attached = get_student(engine, first["id"])
@@ -58,7 +71,8 @@ def test_student_crud_optional_phone_and_stable_group_references(engine):
         },
     )
     assert first["id"] == edited["id"]
-    assert first["phone"] is None
+    assert first["phone"] == "+34600123456"
+    assert edited["phone"] == "+34600123456"
     assert edited["groupIds"] == [group["id"]]
     with engine.connect() as conn:
         assert (
@@ -73,22 +87,36 @@ def test_student_crud_optional_phone_and_stable_group_references(engine):
     assert get_student(engine, first["id"])["active"] is False
 
 
-def test_student_name_normalization_and_duplicate_rejection(engine):
-    create_student(engine, {"name": "María López", "phone": None, "groupIds": []})
+def test_student_names_may_repeat_and_phone_is_required_and_unique(engine):
+    first = create_student(
+        engine, {"name": "María López", "phone": "600000111", "groupIds": []}
+    )
+    second = create_student(
+        engine, {"name": "  MARÍA   LÓPEZ ", "phone": "600000112", "groupIds": []}
+    )
+    assert first["id"] != second["id"]
     with pytest.raises(DomainError, match="obligatorio"):
-        create_student(engine, {"name": "  ", "phone": None, "groupIds": []})
+        _service_create_student(engine, {"name": "  ", "phone": "", "groupIds": []})
     with pytest.raises(DomainError, match="Ya existe"):
-        create_student(
-            engine, {"name": "  MARÍA   LÓPEZ ", "phone": None, "groupIds": []}
+        _service_create_student(
+            engine, {"name": "Otra alumna", "phone": "600 000 111", "groupIds": []}
         )
 
 
-def test_student_update_rejects_duplicate_but_keeps_original_record(engine):
-    first = create_student(engine, {"name": "Ana", "groupIds": []})
-    create_student(engine, {"name": "Bea", "groupIds": []})
+def test_student_update_allows_duplicate_name_but_rejects_phone_collision(engine):
+    first = create_student(
+        engine, {"name": "Ana", "phone": "600000201", "groupIds": []}
+    )
+    create_student(engine, {"name": "Bea", "phone": "600000202", "groupIds": []})
+    changed = update_student(
+        engine, first["id"], {"name": " Bea ", "phone": "600000203", "groupIds": []}
+    )
+    assert changed["name"] == "Bea"
     with pytest.raises(DomainError, match="Ya existe"):
-        update_student(engine, first["id"], {"name": " BEA ", "groupIds": []})
-    assert get_student(engine, first["id"])["name"] == "Ana"
+        update_student(
+            engine, first["id"], {"name": "Ana", "phone": "600000202", "groupIds": []}
+        )
+    assert get_student(engine, first["id"])["phone"] == "+34600000203"
 
 
 def test_group_validates_capacity_and_assignment_references(engine):
@@ -219,7 +247,7 @@ def test_assignment_rejects_a_full_future_session_even_if_group_has_capacity(
         create_student(engine, {"name": "Alumna nueva", "groupIds": [group["id"]]})
 
 
-def test_future_manual_session_rosters_follow_group_changes_and_deactivation(
+def test_future_manual_session_rosters_are_protected_by_group_edits_and_deactivation(
     engine, fixed_clock
 ):
     day = fixed_clock.date() + timedelta(days=1)
@@ -245,7 +273,7 @@ def test_future_manual_session_rosters_follow_group_changes_and_deactivation(
         engine, first["id"], {"name": first["name"], "groupIds": [group["id"]]}
     )
     update_group(engine, group["id"], group_payload(studentIds=[]))
-    assert occupancy(engine, manual["id"])[0] == 0
+    assert occupancy(engine, manual["id"])[0] == 1
 
     update_group(engine, group["id"], group_payload(studentIds=[first["id"]]))
     deactivate_student(engine, first["id"])
@@ -412,6 +440,48 @@ def test_group_edit_preserves_sessions_referenced_by_absence_and_recovery(
     assert recovery == recovery_target.id
 
 
+def test_group_edit_keeps_manual_session_date_capacity_and_roster(engine, fixed_clock):
+    student = create_student(engine, {"name": "Alumna clase manual", "groupIds": []})
+    group = create_group(
+        engine,
+        group_payload(
+            weekday=3,
+            startTime="09:00",
+            weeklySchedule=[
+                {"weekday": 3, "startTime": "09:00", "durationMinutes": 60}
+            ],
+            capacity=4,
+            studentIds=[student["id"]],
+        ),
+    )
+    set_calendar_day(engine, date(2026, 11, 18), {"isNonWorking": True})
+    manual = enable_manual_session(
+        engine, {"groupId": group["id"], "startsAt": "2026-11-18T10:00"}
+    )
+
+    update_group(
+        engine,
+        group["id"],
+        group_payload(
+            name="Grupo actualizado",
+            weekday=4,
+            startTime="11:00",
+            weeklySchedule=[
+                {"weekday": 4, "startTime": "11:00", "durationMinutes": 45}
+            ],
+            capacity=5,
+            studentIds=[student["id"]],
+        ),
+    )
+
+    preserved = get_session(engine, manual["id"])
+    assert preserved["startsAt"].startswith("2026-11-18T10:00:00")
+    assert preserved["durationMinutes"] is None
+    assert preserved["capacity"] == 4
+    assert preserved["manual"] is True
+    assert [row["id"] for row in preserved["students"]] == [student["id"]]
+
+
 def test_group_level_and_modality_edits_keep_recovery_compatibility_for_existing_session(
     engine, fixed_clock
 ):
@@ -422,6 +492,9 @@ def test_group_level_and_modality_edits_keep_recovery_compatibility_for_existing
             name="Grupo origen",
             weekday=3,
             startTime="09:00",
+            weeklySchedule=[
+                {"weekday": 3, "startTime": "09:00", "durationMinutes": 60}
+            ],
             level="Inicial",
             modality="Reformer",
             capacity=4,
@@ -434,6 +507,9 @@ def test_group_level_and_modality_edits_keep_recovery_compatibility_for_existing
             name="Grupo compatible",
             weekday=3,
             startTime="11:00",
+            weeklySchedule=[
+                {"weekday": 3, "startTime": "11:00", "durationMinutes": 60}
+            ],
             level="Inicial",
             modality="Reformer",
             capacity=4,
@@ -463,6 +539,9 @@ def test_group_level_and_modality_edits_keep_recovery_compatibility_for_existing
             name="Grupo origen",
             weekday=3,
             startTime="09:00",
+            weeklySchedule=[
+                {"weekday": 3, "startTime": "09:00", "durationMinutes": 60}
+            ],
             level="Avanzado",
             modality="Suelo",
             capacity=4,
@@ -494,7 +573,7 @@ def test_group_edit_rolls_back_roster_change_that_overbooks_confirmed_recovery(
     group = create_group(
         engine,
         group_payload(
-            weekday=2, startTime="09:00", capacity=2, studentIds=[first_id, second_id]
+            weekday=2, startTime="09:00", capacity=3, studentIds=[first_id, second_id]
         ),
     )
     with engine.begin() as conn:
@@ -518,6 +597,11 @@ def test_group_edit_rolls_back_roster_change_that_overbooks_confirmed_recovery(
                     )
                 ).inserted_primary_key[0]
             )
+        conn.execute(
+            insert(session_students).values(
+                session_id=target.id, student_id=replacement_id
+            )
+        )
         conn.execute(
             insert(recoveries).values(
                 absence_id=absence_ids[0],
@@ -559,4 +643,4 @@ def test_group_edit_rolls_back_roster_change_that_overbooks_confirmed_recovery(
             .all()
         )
     assert set(current_members) == {first_id, second_id}
-    assert set(target_roster) == {first_id, second_id}
+    assert set(target_roster) == {first_id, second_id, replacement_id}

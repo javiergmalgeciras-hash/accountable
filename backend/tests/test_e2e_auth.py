@@ -1,0 +1,95 @@
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from backend.app.routers.e2e_auth import router
+from backend.app.services import accounts
+from backend.app.services.common import DomainError
+
+auth_test_app = FastAPI()
+auth_test_app.include_router(router)
+
+
+@pytest.fixture
+def test_auth_client(monkeypatch):
+    monkeypatch.setenv("PILATES_E2E_AUTH", "1")
+    with TestClient(auth_test_app) as client:
+        yield client
+
+
+def test_e2e_auth_mode_uses_only_synthetic_auth_values(test_auth_client, monkeypatch):
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_PUBLISHABLE_KEY", raising=False)
+    assert accounts.public_auth_config() == {
+        "url": "http://127.0.0.1:8001",
+        "publishableKey": "e2e-public",
+    }
+    assert accounts.authenticate_token("e2e-admin-token") == {
+        "auth_user_id": "00000000-0000-4000-8000-000000000101",
+        "email": "admin@example.test",
+    }
+    with pytest.raises(DomainError, match="sesión no es válida"):
+        accounts.authenticate_token("unrecognized-test-token")
+
+    accounts.update_auth_password("synthetic-id", "new-test-password")
+    accounts.ban_auth_user("synthetic-id")
+    accounts.sign_out_token("e2e-admin-token")
+    monkeypatch.delenv("PILATES_E2E_AUTH")
+    with pytest.raises(DomainError, match="no está configurada"):
+        accounts.public_auth_config()
+
+
+def test_e2e_auth_endpoint_issues_and_refreshes_synthetic_sessions(test_auth_client):
+    response = test_auth_client.post(
+        "/auth/v1/token?grant_type=password",
+        json={"email": "admin@example.test", "password": "admin-test-password"},
+    )
+    assert response.status_code == 200
+    assert response.json()["access_token"] == "e2e-admin-token"
+    assert response.json()["user"]["id"] == "00000000-0000-4000-8000-000000000101"
+    assert response.json()["user"]["email"] == "admin@example.test"
+
+    refreshed = test_auth_client.post(
+        "/auth/v1/token?grant_type=refresh_token",
+        json={"refresh_token": "refresh-e2e-admin-token"},
+    )
+    assert refreshed.status_code == 200
+    assert refreshed.json()["access_token"] == "e2e-admin-token"
+    assert refreshed.json()["user"]["id"] == "00000000-0000-4000-8000-000000000101"
+
+    assert (
+        test_auth_client.post(
+            "/auth/v1/logout", headers={"Authorization": "Bearer e2e-admin-token"}
+        ).status_code
+        == 204
+    )
+
+
+def test_e2e_auth_endpoint_rejects_bad_credentials_and_grants(test_auth_client):
+    wrong_password = test_auth_client.post(
+        "/auth/v1/token?grant_type=password",
+        json={"email": "admin@example.test", "password": "incorrect"},
+    )
+    assert wrong_password.status_code == 400
+
+    invalid_refresh = test_auth_client.post(
+        "/auth/v1/token?grant_type=refresh_token",
+        json={"refresh_token": "invalid"},
+    )
+    assert invalid_refresh.status_code == 400
+
+    unsupported = test_auth_client.post(
+        "/auth/v1/token?grant_type=magic", json={"email": "admin@example.test"}
+    )
+    assert unsupported.status_code == 400
+
+
+def test_e2e_auth_endpoint_is_unavailable_outside_test_mode(
+    test_auth_client, monkeypatch
+):
+    monkeypatch.delenv("PILATES_E2E_AUTH")
+    response = test_auth_client.post(
+        "/auth/v1/token?grant_type=password",
+        json={"email": "admin@example.test", "password": "admin-test-password"},
+    )
+    assert response.status_code == 404

@@ -5,6 +5,7 @@ from typing import TypedDict
 from sqlalchemy import delete, insert, select
 
 from backend.app.database import get_engine, upgrade_database
+from backend.app.phones import normalize_phone
 from backend.app.services.common import now_local
 from backend.app.services.groups import _make_recurrence
 from backend.app.tables import (
@@ -14,6 +15,7 @@ from backend.app.tables import (
     group_weekly_schedules,
     groups,
     recoveries,
+    recovery_entitlements,
     session_students,
     sessions,
     students,
@@ -115,6 +117,7 @@ def clear_data(engine) -> None:
 def _clear(conn) -> None:
     for table in (
         recoveries,
+        recovery_entitlements,
         absences,
         session_students,
         sessions,
@@ -142,7 +145,7 @@ def seed_data(engine, now: datetime | None = None) -> None:
                 insert(students).values(
                     name=f"Alumna de prueba {index + 1:02d}",
                     normalized_name=f"alumna de prueba {index + 1:02d}",
-                    phone=f"600000{index + 1:03d}",
+                    phone=normalize_phone(f"600000{index + 1:03d}"),
                     active=True,
                     created_at=current,
                 )
@@ -192,6 +195,9 @@ def seed_data(engine, now: datetime | None = None) -> None:
                     "start_time": definition["time"],
                     "duration_minutes": definition["duration"],
                     "capacity": definition["capacity"],
+                    "class_type": "group",
+                    "end_date": None,
+                    "one_off_date": None,
                 },
                 today,
                 days=42,
@@ -213,6 +219,16 @@ def seed_data(engine, now: datetime | None = None) -> None:
                 student_id=assigned[group_ids[7]][0],
                 session_id=historical_origin,
                 registered_at=historical_start - timedelta(hours=24),
+            )
+        ).inserted_primary_key[0]
+        historical_entitlement = conn.execute(
+            insert(recovery_entitlements).values(
+                absence_id=historical_absence,
+                notice_hours=24,
+                recovery_days=7,
+                expires_on=today,
+                status="consumed",
+                created_at=historical_start - timedelta(hours=24),
             )
         ).inserted_primary_key[0]
 
@@ -237,6 +253,7 @@ def seed_data(engine, now: datetime | None = None) -> None:
                 conn.execute(
                     insert(recoveries).values(
                         absence_id=historical_absence,
+                        entitlement_id=historical_entitlement,
                         session_id=session_id,
                         confirmed_at=current,
                         status="confirmed",
@@ -278,13 +295,23 @@ def seed_data(engine, now: datetime | None = None) -> None:
             assigned[group_ids[0]],
             duration_minutes=GROUPS[0]["duration"],
         )
-        conn.execute(
+        origin_absence_id = conn.execute(
             insert(absences).values(
                 student_id=assigned[group_ids[0]][0],
                 session_id=origin_id,
                 registered_at=current,
             )
         ).inserted_primary_key[0]
+        conn.execute(
+            insert(recovery_entitlements).values(
+                absence_id=origin_absence_id,
+                notice_hours=24,
+                recovery_days=7,
+                expires_on=origin_start.date() + timedelta(days=7),
+                status="available",
+                created_at=current,
+            )
+        )
         inclusive_day = today + timedelta(days=9)
         excluded_day = today + timedelta(days=10)
         _add_session(

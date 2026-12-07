@@ -1,7 +1,7 @@
 export type Student = {
   id: number;
   name: string;
-  phone: string | null;
+  phone: string;
   active: boolean;
   groupIds: number[];
 };
@@ -16,6 +16,9 @@ export type GroupInput = {
   modality: string;
   weeklySchedule: WeeklySchedule[];
   recurrence: string;
+  endDate?: string | null;
+  oneOffDate?: string | null;
+  classType?: 'individual' | 'group';
   capacity: number;
   studentIds: number[];
 };
@@ -28,6 +31,9 @@ export type Group = {
   startTime: string;
   weeklySchedule: WeeklySchedule[];
   recurrence: string;
+  endDate?: string | null;
+  oneOffDate?: string | null;
+  classType: 'individual' | 'group';
   capacity: number;
   studentIds: number[];
   active: boolean;
@@ -53,9 +59,17 @@ export type PilatesSession = {
   occupancy: number;
   freeSeats: number;
   status: string;
+  classType: 'individual' | 'group';
   enabled: boolean;
   manual: boolean;
-  group: { id: number; name: string; level: string; modality: string };
+  group: {
+    id: number;
+    name: string;
+    level: string;
+    modality: string;
+    recurrence?: string;
+    classType?: 'individual' | 'group';
+  };
   students: SessionPerson[];
   absences: SessionChange[];
   recoveries: SessionChange[];
@@ -82,6 +96,7 @@ export type RecoveryOption = {
   capacity: number;
   occupancy: number;
   freeSeats: number;
+  classType: 'individual' | 'group';
   deadline: string;
   group: { id: number; name: string; level: string; modality: string };
 };

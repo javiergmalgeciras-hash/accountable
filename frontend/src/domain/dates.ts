@@ -1,18 +1,50 @@
+export const CENTER_TIME_ZONE = 'Europe/Madrid';
+
+function centerDateParts(date: Date): {
+  year: number;
+  month: number;
+  day: number;
+} {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: CENTER_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  return {
+    year: Number(parts.find((part) => part.type === 'year')?.value),
+    month: Number(parts.find((part) => part.type === 'month')?.value),
+    day: Number(parts.find((part) => part.type === 'day')?.value),
+  };
+}
+
+export function centerWeekday(date: Date): number {
+  const weekday = new Intl.DateTimeFormat('en-US', {
+    timeZone: CENTER_TIME_ZONE,
+    weekday: 'short',
+  }).format(date);
+  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(weekday);
+}
+
 export function dateKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
+  const parts = centerDateParts(date);
+  const year = parts.year;
+  const month = String(parts.month).padStart(2, '0');
+  const day = String(parts.day).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
 
 export function shiftDate(date: Date, days: number): Date {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
+  const parts = centerDateParts(date);
+  return new Date(Date.UTC(parts.year, parts.month - 1, parts.day + days, 12));
 }
 
 export function mondayOf(date: Date): Date {
-  return shiftDate(date, -((date.getDay() + 6) % 7));
+  const parts = centerDateParts(date);
+  const weekday = centerWeekday(
+    new Date(Date.UTC(parts.year, parts.month - 1, parts.day, 12)),
+  );
+  return shiftDate(date, -((weekday + 6) % 7));
 }
 
 export function formatDay(
@@ -23,11 +55,15 @@ export function formatDay(
     month: 'long',
   },
 ): string {
-  return new Intl.DateTimeFormat('es-ES', options).format(date);
+  return new Intl.DateTimeFormat('es-ES', {
+    timeZone: CENTER_TIME_ZONE,
+    ...options,
+  }).format(date);
 }
 
 export function formatDateTime(value: string): string {
   return new Intl.DateTimeFormat('es-ES', {
+    timeZone: CENTER_TIME_ZONE,
     weekday: 'long',
     day: 'numeric',
     month: 'long',

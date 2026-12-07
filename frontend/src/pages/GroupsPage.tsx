@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { api } from '../api/client';
+import { centerWeekday } from '../domain/dates';
 import { dateKey, shiftDate } from '../domain/dates';
 import {
   formatSessionDateInterval,
@@ -22,7 +23,7 @@ const weekdays = [
   'Sábado',
   'Domingo',
 ];
-const todayWeekday = () => (new Date().getDay() + 6) % 7;
+const todayWeekday = () => (centerWeekday(new Date()) + 6) % 7;
 const newGroup = (): GroupInput => ({
   name: '',
   level: 'Inicial',

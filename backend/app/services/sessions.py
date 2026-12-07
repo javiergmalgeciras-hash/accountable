@@ -1,9 +1,9 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
-from sqlalchemy import delete, insert, select
+from sqlalchemy import delete, insert, select, text
 from sqlalchemy.engine import Connection
 
-from backend.app.services.common import DomainError, to_iso
+from backend.app.services.common import DomainError, now_local, to_iso
 from backend.app.tables import (
     absences,
     groups,
@@ -67,7 +67,11 @@ def occupancy(
 def _detail(conn: Connection, session_id: int) -> dict:
     row = (
         conn.execute(
-            select(sessions, groups.c.name.label("group_name"))
+            select(
+                sessions,
+                groups.c.name.label("group_name"),
+                groups.c.recurrence.label("group_recurrence"),
+            )
             .join(groups, groups.c.id == sessions.c.group_id)
             .where(sessions.c.id == session_id)
         )
@@ -140,6 +144,7 @@ def _detail(conn: Connection, session_id: int) -> dict:
         "occupancy": occupied,
         "freeSeats": free,
         "status": "Completa" if free == 0 else "Disponible",
+        "classType": row.class_type,
         "enabled": row.enabled,
         "manual": row.manual,
         "group": {
@@ -147,6 +152,8 @@ def _detail(conn: Connection, session_id: int) -> dict:
             "name": row.group_name,
             "level": row.level,
             "modality": row.modality,
+            "recurrence": row.group_recurrence,
+            "classType": row.class_type,
         },
         "students": people,
         "absences": [
@@ -167,7 +174,8 @@ def _detail(conn: Connection, session_id: int) -> dict:
             }
             for item in recovery_rows
         ],
-        "labels": ["Ausencia"] * len(absence_rows)
+        "labels": (["Clase puntual"] if row.group_recurrence == "Puntual" else [])
+        + ["Ausencia"] * len(absence_rows)
         + ["Recuperación"] * len(recovery_rows),
     }
 
@@ -175,6 +183,22 @@ def _detail(conn: Connection, session_id: int) -> dict:
 def occupancy_for_connection(
     conn: Connection, session_id: int, capacity: int
 ) -> tuple[int, int]:
+    if conn.dialect.name == "postgresql":
+        row = conn.execute(
+            text(
+                "SELECT occupied, capacity FROM public.app_session_occupancy(:session_id)"
+            ),
+            {"session_id": session_id},
+        ).first()
+        if not row:
+            raise DomainError("No se encontró la sesión.", 404)
+        occupied, visible_capacity = row
+        if occupied < 0 or occupied > visible_capacity:
+            raise DomainError(
+                "La ocupación guardada no es válida para el aforo de esta sesión.", 409
+            )
+        return occupied, visible_capacity
+
     base = (
         conn.execute(
             select(session_students.c.student_id).where(
@@ -211,6 +235,19 @@ def occupancy_for_connection(
     return occupied, capacity
 
 
+def lock_session_for_change(conn: Connection, session_id: int) -> bool:
+    if conn.dialect.name == "postgresql":
+        return bool(
+            conn.execute(
+                text("SELECT public.app_lock_session(:session_id)"),
+                {"session_id": session_id},
+            ).scalar_one()
+        )
+    return bool(
+        conn.execute(select(sessions.c.id).where(sessions.c.id == session_id)).first()
+    )
+
+
 def get_session(engine, session_id: int) -> dict:
     with engine.connect() as conn:
         return _detail(conn, session_id)
@@ -237,6 +274,44 @@ def list_sessions(
         )
         if group_id is not None:
             query = query.where(sessions.c.group_id == group_id)
+        ids = conn.execute(query).scalars().all()
+        return [_detail(conn, session_id) for session_id in ids]
+
+
+def list_student_sessions(
+    engine, student_id: int, start: date | None = None, end: date | None = None
+) -> list[dict]:
+    first = start or now_local().date()
+    last = end or first + timedelta(days=42)
+    if last < first or (last - first).days > 42:
+        raise DomainError("El rango no puede superar 43 días.")
+    with engine.connect() as conn:
+        if not conn.execute(
+            select(students.c.id).where(
+                students.c.id == student_id, students.c.active.is_(True)
+            )
+        ).first():
+            raise DomainError("No se encontró el alumno activo.", 404)
+        query = (
+            select(sessions.c.id)
+            .join(session_students, session_students.c.session_id == sessions.c.id)
+            .where(
+                session_students.c.student_id == student_id,
+                sessions.c.enabled.is_(True),
+                sessions.c.starts_at > now_local(),
+                sessions.c.starts_at >= datetime.combine(first, datetime.min.time()),
+                sessions.c.starts_at
+                < datetime.combine(last + timedelta(days=1), datetime.min.time()),
+                ~select(absences.c.id)
+                .where(
+                    absences.c.session_id == sessions.c.id,
+                    absences.c.student_id == student_id,
+                    absences.c.status == "accepted",
+                )
+                .exists(),
+            )
+            .order_by(sessions.c.starts_at)
+        )
         ids = conn.execute(query).scalars().all()
         return [_detail(conn, session_id) for session_id in ids]
 

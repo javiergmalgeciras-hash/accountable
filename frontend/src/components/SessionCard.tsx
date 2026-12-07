@@ -16,14 +16,22 @@ type Props = { session: PilatesSession; onChanged: () => void };
 function SessionChanges({ session }: { session: PilatesSession }) {
   if (!session.absences.length && !session.recoveries.length) {
     return (
-      <span className="session-note">
-        {session.freeSeats === 0 ? 'Sin plazas libres' : 'Clase habitual'}
+      <span className="session-changes">
+        {session.group.recurrence === 'Puntual' && (
+          <span className="status-pill session-one-off">Clase puntual</span>
+        )}
+        <span className="session-note">
+          {session.freeSeats === 0 ? 'Sin plazas libres' : 'Clase habitual'}
+        </span>
       </span>
     );
   }
 
   return (
     <span className="session-changes">
+      {session.group.recurrence === 'Puntual' && (
+        <span className="status-pill session-one-off">Clase puntual</span>
+      )}
       {session.absences.length > 0 && (
         <span className="status-pill absence">
           {session.absences.length}{' '}
@@ -186,8 +194,8 @@ export function SessionCard({ session, onChanged }: Props) {
               <span>{occupancyLabel(session)}</span>
             </div>
             <p>
-              La solicitud se acepta con al menos 24 horas de antelación y
-              libera una plaza.
+              La solicitud aplica el preaviso configurado por el centro y libera
+              una plaza cuando cumple las condiciones.
             </p>
             <div className="form-actions">
               <button

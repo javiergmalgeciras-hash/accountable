@@ -29,7 +29,9 @@ export default defineConfig({
       reuseExistingServer: reuseManagedServers,
       timeout: 120_000,
       env: {
+        DATABASE_URL: 'sqlite:///./data/playwright.sqlite',
         PILATES_DATABASE_URL: 'sqlite:///./data/playwright.sqlite',
+        PILATES_E2E_AUTH: '1',
         PILATES_TEST_NOW: TEST_NOW,
       },
     },

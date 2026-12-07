@@ -1,4 +1,4 @@
-import { dateKey } from './dates';
+import { CENTER_TIME_ZONE, dateKey } from './dates';
 
 function clockLabel(totalMinutes: number): string {
   const minutesInDay = 24 * 60;
@@ -26,12 +26,14 @@ export function formatSessionInterval(
 ): string {
   const start = new Date(startsAt);
   const startLabel = new Intl.DateTimeFormat('es-ES', {
+    timeZone: CENTER_TIME_ZONE,
     hour: '2-digit',
     minute: '2-digit',
   }).format(start);
   if (durationMinutes == null) return startLabel;
   const end = new Date(start.getTime() + durationMinutes * 60_000);
   const endLabel = new Intl.DateTimeFormat('es-ES', {
+    timeZone: CENTER_TIME_ZONE,
     hour: '2-digit',
     minute: '2-digit',
   }).format(end);
@@ -44,6 +46,7 @@ export function formatSessionDateInterval(
 ): string {
   const start = new Date(startsAt);
   const day = new Intl.DateTimeFormat('es-ES', {
+    timeZone: CENTER_TIME_ZONE,
     weekday: 'long',
     day: 'numeric',
     month: 'long',
