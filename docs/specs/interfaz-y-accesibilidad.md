@@ -9,6 +9,8 @@ La navegación y las acciones disponibles dependen del rol:
 
 La interfaz es adaptable a escritorio y móvil, con atención especial a teléfonos Android en orientación vertical. En pantallas estrechas prioriza una columna, objetivos táctiles cómodos de al menos 44 × 44 CSS px, acciones principales fáciles de alcanzar, formularios concisos y navegación consistente. No requiere instalar una PWA ni permite usar la aplicación compartida sin conexión.
 
+La sección de Administradora «Copias de seguridad y exportación» presenta dos descargas bajo demanda: Excel (.xlsx) y JSON versionado. Los controles se adaptan a móvil y escritorio e informan claramente de carga, descarga correcta o error; la autorización real se aplica también en el backend.
+
 La agenda administrativa prioriza fecha, hora y grupo; muestra ocupación y plazas con números y texto, y permite consultar participantes, ausencias y recuperaciones. La experiencia del alumno muestra sus propias clases y reservas y, para cada clase, los totales de capacidad, plazas reservadas y disponibles, sin datos personales de terceros.
 
 Los estados de disponibilidad, clase completa, ausencia y recuperación usan etiquetas o iconos además del color. La interfaz ofrece foco visible, etiquetas asociadas a campos, mensajes específicos en español y contraste objetivo WCAG AA en ambos modos. Las operaciones que requieren confirmación la solicitan antes de completarse.

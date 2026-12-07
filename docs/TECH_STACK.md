@@ -23,7 +23,7 @@ El curso conserva dos modos con propósitos diferentes:
 
 La integración real de autenticación se introduce en Semana 1, día 5. Supabase Auth usa correo y contraseña para los dos roles, sin registro público. Las administradoras crean las cuentas de los alumnos, comunican las credenciales iniciales de forma privada y el alumno cambia la contraseña en su primer inicio de sesión; cada cuenta de alumno se vincula mediante un identificador interno inmutable. Dar de baja a un alumno desactiva el acceso a la aplicación y conserva su historial. El backend valida y autoriza cada solicitud protegida, también cuando existe una sesión activa, y RLS refuerza el aislamiento en PostgreSQL. La fase local anterior conserva el flujo simulado previsto por el curso y la persistencia SQLite para desarrollo y pruebas.
 
-La aplicación compartida usa DATABASE_URL, SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY, almacenadas en .env local y en las variables de entorno de Render. La cuenta del capstone usa OPENROUTER_API_KEY en .env y en Render. No guardes valores secretos en Git ni en render.yaml.
+La aplicación compartida usa DATABASE_URL, MIGRATION_DATABASE_URL, SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY, almacenadas en .env local y en las variables de entorno de Render. DATABASE_URL es el acceso ordinario de aplicación; MIGRATION_DATABASE_URL es el rol DDL separado para Alembic durante el arranque controlado y la restauración operatoria. La clave privilegiada de Supabase Auth también queda solo en el servidor y separada de ambas conexiones PostgreSQL. La cuenta del capstone usa OPENROUTER_API_KEY en .env y en Render. No guardes valores secretos en Git ni en render.yaml.
 
 ## Fases técnicas y metodológicas
 

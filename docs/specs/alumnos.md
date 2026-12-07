@@ -10,12 +10,12 @@
 
 ## 3. Reglas de negocio
 
-1. El nombre completo y el teléfono son obligatorios. Los nombres pueden duplicarse. El teléfono se normaliza antes de comprobar que sea único y no es el identificador interno del alumno.
+1. El nombre completo y el teléfono son obligatorios. Los nombres pueden duplicarse. El teléfono se normaliza a E.164 antes de comprobar que sea único; los números sin prefijo internacional explícito usan España como región predeterminada. El teléfono no es el identificador interno del alumno.
 2. Las relaciones entre registros utilizan el identificador interno estable, no el nombre, teléfono o correo. Dar de baja a un alumno desactiva su acceso a la aplicación y conserva la integridad de sus asignaciones e historial.
 
 ## 4. Modelo de información
 
-- **Alumno:** identificador interno inmutable, nombre completo, teléfono normalizado y estado de alta o baja. El nombre puede repetirse.
+- **Alumno:** identificador interno inmutable, nombre completo, teléfono E.164 y estado de alta o baja. El nombre puede repetirse.
 
 ## 5. Flujos principales
 

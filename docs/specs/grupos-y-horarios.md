@@ -10,6 +10,7 @@
 ## 3. Reglas de negocio
 
 - Al cambiar un grupo, las sesiones futuras generadas sin reservas se regeneran. Las sesiones habilitadas manualmente y las vinculadas a ausencias o recuperaciones conservan su ID, fecha, hora, duración y relaciones.
+- La corrección administrativa de un grupo conserva su identificador, asignaciones e historial. No modifica sesiones pasadas, manuales o vinculadas a reservas; una capacidad nueva no puede quedar por debajo de la ocupación o los compromisos de sesiones afectadas.
 - Los horarios y sesiones existentes sin duración guardada conservan ese dato pendiente. No se asigna una duración predeterminada; al editar el grupo se puede completar.
 - Una clase individual tiene capacidad 1. Una clase grupal tiene capacidad superior a 1.
 - Una clase puntual tiene una sola fecha seleccionada. Un grupo recurrente puede terminar en una fecha configurada; no se generan clases posteriores y el historial sigue disponible.

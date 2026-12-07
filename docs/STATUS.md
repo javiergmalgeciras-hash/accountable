@@ -1,16 +1,24 @@
 # Estado del proyecto
 
-## Diseño previo a Build — 2026-12-07
+## Plan de implementación multi-user — 2026-12-07
 
-- `intent.md`, la especificación, `AGENTS.md` y `docs/TECH_STACK.md` ahora describen los dos roles, el alta de alumnos, el cambio de contraseña inicial y la baja que desactiva acceso sin borrar historial.
-- Las copias semanales y la exportación JSON permanecen como requisitos. El almacenamiento, la restauración y la estructura JSON quedan para la planificación de implementación.
-- Build no se ha iniciado y no se modificó código. La skill `brand` aún no pudo actualizarse: la ACL de Windows deniega la escritura de `.agents/skills/brand/SKILL.md`, incluso tras la solicitud de escalación; su texto sigue contradiciendo el portal de alumnos.
+- Se alinearon `docs/changes/multi-user/intent.md`, las fichas afectadas de `docs/specs/`, `docs/spec.md`, `docs/TECH_STACK.md`, `docs/changes/multi-user/plan.md` y este estado con las últimas decisiones aprobadas.
+- El plan conserva cuatro secciones, siete fases, límites de propiedad de archivos y trazabilidad para los 20 criterios. Define `pilates_app`/`authenticated`, el contexto transaccional RLS, `MIGRATION_DATABASE_URL`, lock de Alembic/readiness, bypass API de contraseña inicial, ciclo de vida de recuperaciones, correcciones auditadas, exportación/restauración de negocio y comprobaciones de PostgreSQL aisladas.
+- Se especifican el Excel y JSON bajo demanda, la custodia manual de cuatro copias JSON semanales, la responsabilidad de privacidad, la separación entre restaurar negocio y recuperar Auth/infraestructura, y el coste/limitación de los backups por tier. No se propone automatización, PITR, upgrade ni almacenamiento externo.
+- Build no ha comenzado: solo se modificaron documentos; no se escribió código de aplicación, instalaron dependencias, ejecutaron migraciones, conectó ni modificó Supabase, ni crearon commits. No se ejecutaron pruebas en esta actualización.
+- No quedan decisiones de producto que impidan empezar con datos sintéticos. La aprobación de privacidad y retención sigue siendo un gate antes de usar datos reales; el tier existente de Supabase se verifica antes de operación real, sin asumir upgrades.
+
+## Cierre de decisiones previas a Build — 2026-12-07
+
+- Se cerraron el rol DDL separado y las migraciones Alembic durante el arranque controlado; las descargas Excel/JSON, sus datos y pruebas; la restauración de negocio y el relink seguro de cuentas; las transiciones autorizadas de corrección; la recuperación en la misma fecha tras terminar la clase; y el preflight no destructivo de SQLite.
+- La especificación del producto continúa siendo la fuente de verdad. Los specs actualizados describen la autorización backend y RLS, privacidad y retención, UI responsive, estados de descargas, correcciones y límites del backup de negocio.
+- La skill `brand` se leyó y se conserva sin cambios; sus reglas de Regimental Blue, accesibilidad y diseño responsive se aplican en el plan.
 
 ## Especificación objetivo del cambio multi-user — 2026-12-07
 
 - `docs/spec.md` y las fichas de `docs/specs/` describen ahora el producto objetivo de `docs/changes/multi-user/intent.md`: roles de administradora y alumno, portal de autoservicio, búsqueda, cuentas, agenda, política y derechos de recuperación, calendario, administración y despliegue compartido.
 - Se añadieron `usuarios-y-acceso.md` y `administracion.md`; se actualizaron las áreas existentes y se aplicó la identidad Regimental Blue y las pautas de tipografía, accesibilidad y lenguaje de la skill `brand`.
-- En ese momento no se había alineado aún `docs/TECH_STACK.md` ni la skill `brand`; la discrepancia se resolvió después para `docs/TECH_STACK.md` y continúa pendiente para la skill por la ACL de Windows.
+- En la revisión actual se volvió a leer `docs/TECH_STACK.md` y la skill `brand`: el stack incluye la variable aprobada de migración, y la skill ya contempla el portal, los dos roles y las descargas administrativas; no requiere cambios.
 
 ## Especificación organizada por área — 2026-12-07
 

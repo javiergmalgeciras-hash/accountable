@@ -8,9 +8,9 @@ La escuela de pilates, con aproximadamente 50–150 alumnos (estimación pendien
 
 ## Producto objetivo
 
-Belén Pilates es una aplicación web para administrar una escuela de pilates con dos roles: Administradora y Alumno. La administradora gestiona alumnos, cuentas, grupos, horarios, clases, ausencias, recuperaciones, ajustes, búsquedas, correcciones y exportaciones. Cada alumno inicia sesión para consultar sus clases y recuperaciones, comunicar ausencias y reservar recuperaciones elegibles. Dar de baja a un alumno desactiva su acceso y conserva sus registros históricos.
+Belén Pilates es una aplicación web para administrar una escuela de pilates con dos roles: Administradora y Alumno. La administradora gestiona alumnos, cuentas, grupos, horarios, clases, ausencias, recuperaciones, ajustes, búsquedas y correcciones auditadas. Desde una sección protegida obtiene exportaciones Excel y copias JSON versionadas; la administradora conserva manualmente las últimas cuatro copias JSON semanales. Cada alumno inicia sesión para consultar sus clases y recuperaciones, comunicar ausencias y reservar recuperaciones elegibles. Dar de baja a un alumno desactiva su acceso y conserva sus registros históricos.
 
-Las recuperaciones respetan una política configurable por el centro, la capacidad disponible y el tipo de clase. El calendario distingue clases puntuales y festivos; las clases recurrentes continúan en días festivos. La aplicación es adaptable a móvil y escritorio y conserva la identidad Regimental Blue.
+Las recuperaciones respetan una política configurable por el centro, la capacidad disponible y el tipo de clase; pueden celebrarse en la misma fecha local de la clase original si empiezan después de que esta termina. El calendario distingue clases puntuales y festivos; las clases recurrentes continúan en días festivos. La aplicación es adaptable a móvil y escritorio y conserva la identidad Regimental Blue.
 
 El frontend usa React, TypeScript y Vite; la API usa FastAPI y SQLAlchemy Core. Producción usa PostgreSQL y Supabase Auth con autorización por rol; Render sirve la API y el frontend compilado. El desarrollo local y las pruebas conservan SQLite, y las pruebas usan cuentas sintéticas sin conectarse a Supabase.
 
