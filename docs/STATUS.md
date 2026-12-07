@@ -1,5 +1,11 @@
 # Estado del proyecto
 
+## Especificación organizada por área — 2026-12-07
+
+- `docs/spec.md` conserva el resumen del producto y añade un índice a nueve fichas en `docs/specs/`. Los requisitos, reglas, modelo, flujos, interfaz, criterios y decisiones pendientes se reorganizaron sin cambiar su contenido funcional.
+- `AGENTS.md` indica leer el resumen primero y después solo las fichas de las áreas afectadas; también pide mantenerlas al día en el mismo cambio. `docs/REVIEW.md` aplica las mismas referencias en la revisión.
+- La comprobación de contenido confirmó que los requisitos RF-01 a RF-13, las reglas de negocio, las entidades, los criterios de aceptación y las decisiones pendientes aparecen una vez en las fichas. No se modificó código ni se ejecutaron pruebas automatizadas.
+
 ## CI sin pruebas end-to-end — 2026-12-06
 
 - `.github/workflows/ci.yml` ejecuta `npm run check:quick`, que conserva las comprobaciones y las pruebas unitarias de Vitest y pytest, y omite Playwright E2E.
