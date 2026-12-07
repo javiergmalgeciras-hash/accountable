@@ -45,6 +45,22 @@ describe('tarjeta de sesión', () => {
     expect(screen.getAllByText('2 plazas libres')).toHaveLength(1);
   });
 
+  it.each(['UTC', 'Europe/Madrid'])(
+    'muestra la hora de Europe/Madrid con TZ del host=%s',
+    (hostTimeZone) => {
+      vi.stubEnv('TZ', hostTimeZone);
+      try {
+        const { container, unmount } = render(
+          <SessionCard session={session} onChanged={vi.fn()} />,
+        );
+        expect(container.querySelector('time')).toHaveTextContent('09:30');
+        unmount();
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+
   it('distingue las ausencias y las recuperaciones y permite consultar participantes', () => {
     render(<SessionCard session={session} onChanged={vi.fn()} />);
     expect(screen.getByText('1 ausencia')).toBeInTheDocument();

@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { centerWeekday, dateKey, formatDateTime } from './dates';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  centerWeekday,
+  dateKey,
+  formatDateTime,
+  parseCenterDateTime,
+} from './dates';
 import { formatSessionInterval } from './schedules';
 
 describe('fechas de la zona del centro', () => {
@@ -16,4 +21,19 @@ describe('fechas de la zona del centro', () => {
       '01:30–03:30',
     );
   });
+
+  it.each(['UTC', 'Europe/Madrid'])(
+    'formatea horas locales del centro con TZ del host=%s',
+    (hostTimeZone) => {
+      vi.stubEnv('TZ', hostTimeZone);
+      try {
+        expect(formatDateTime('2026-11-18T09:30:00')).toContain('09:30');
+        expect(parseCenterDateTime('2026-11-18T09:30:00').toISOString()).toBe(
+          '2026-11-18T08:30:00.000Z',
+        );
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
 });

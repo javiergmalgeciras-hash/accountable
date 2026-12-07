@@ -186,6 +186,27 @@ def test_fresh_migration_sets_role_boundaries_and_rls(
                     "SELECT has_database_privilege('pilates_app', current_database(), 'CREATE')"
                 )
             ).scalar_one()
+            assert connection.execute(
+                text("SELECT has_schema_privilege('pilates_migrator', 'auth', 'USAGE')")
+            ).scalar_one()
+            assert connection.execute(
+                text(
+                    "SELECT has_function_privilege('pilates_migrator', 'auth.uid()', 'EXECUTE')"
+                )
+            ).scalar_one()
+            assert not connection.execute(
+                text(
+                    "SELECT has_schema_privilege('pilates_migrator', 'auth', 'CREATE')"
+                )
+            ).scalar_one()
+            assert not connection.execute(
+                text("SELECT has_schema_privilege('pilates_app', 'auth', 'USAGE')")
+            ).scalar_one()
+            assert not connection.execute(
+                text(
+                    "SELECT has_function_privilege('pilates_app', 'auth.uid()', 'EXECUTE')"
+                )
+            ).scalar_one()
             assert (
                 connection.execute(
                     text(
@@ -194,6 +215,15 @@ def test_fresh_migration_sets_role_boundaries_and_rls(
                     FROM pg_class
                     WHERE oid = 'public.students'::regclass
                     """
+                    )
+                ).scalar_one()
+                == "pilates_migrator"
+            )
+            assert (
+                connection.execute(
+                    text(
+                        "SELECT pg_get_userbyid(proowner) FROM pg_proc "
+                        "WHERE oid = 'public.app_is_admin()'::regprocedure"
                     )
                 ).scalar_one()
                 == "pilates_migrator"

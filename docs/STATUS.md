@@ -1,5 +1,20 @@
 # Estado del proyecto
 
+## Corrección de zona horaria en horarios de sesión — 2026-12-08
+
+- **Causa raíz:** `new Date("YYYY-MM-DDTHH:mm:ss")` interpreta una fecha-hora sin offset en la zona del host. En CI con `TZ=UTC`, `09:30` se convertía en un instante que Europe/Madrid mostraba como `10:30`; `23:30` también cruzaba de forma aparente la medianoche.
+- **Corrección:** `parseCenterDateTime` interpreta timestamps ISO sin offset como hora civil de `Europe/Madrid`, y conserva sin conversión los timestamps con `Z` u offset explícito. Para mantener la semántica del backend (`ZoneInfo`, `fold=0`), una hora repetida de otoño elige la primera ocurrencia y una hora inexistente de primavera avanza con el salto. La duración sigue sumándose como minutos transcurridos y el cruce de fecha se calcula en la zona del centro. Se aplicó a los formatos de sesiones, fechas y cambios mostrados por Agenda.
+- **Regresiones:** los tests prueban tanto `UTC` como `Europe/Madrid`, con el caso 09:30–10:30, el límite de medianoche 23:30–01:00 (+1 día), offsets explícitos, el salto y la hora repetida de DST. Se reprodujeron antes del arreglo los cuatro fallos reportados al ejecutar las dos suites originales con `TZ=UTC`.
+- **Validación:** las cuatro suites focales pasaron (23 tests; ejecución focal sin cobertura porque el umbral de cobertura es global). `npm.cmd run check:quick` pasó sus 10 comprobaciones: Vitest 95/95 con 89,08 % de líneas; pytest 90 pasadas/7 omitidas porque no está configurado PostgreSQL. La corrección previa de permisos PostgreSQL permanece en el árbol. No se modificó Supabase ni se crearon commits.
+
+## Corrección de permisos Auth en migraciones PostgreSQL — 2026-12-08
+
+- **Causa raíz:** el harness revocaba el acceso a `auth` de `PUBLIC` y concedía `USAGE`/`EXECUTE` solo a `authenticated`. La migración se ejecuta como `pilates_migrator`, que crea y posee las funciones `SECURITY DEFINER` de `0005_multi_user.py`; esas funciones llaman a `auth.uid()`, así que su propietario necesita `USAGE ON SCHEMA auth` y `EXECUTE ON FUNCTION auth.uid()` al crear y ejecutar las funciones.
+- **Corrección:** el harness concede únicamente esos dos permisos a `pilates_migrator`. La integración comprueba ambos grants, que el migrador no tenga `CREATE` en `auth`, que `pilates_app` carezca de los permisos y que `app_is_admin()` pertenezca al migrador. RLS, `pilates.server_request`, la membresía de aplicación y la separación de credenciales no cambian.
+- **Producción:** el defecto está confirmado en el aprovisionamiento del harness. Los runbooks no documentaban esta precondición, por lo que `supabase-restore.md` ahora la explica y muestra cómo verificarla. No se comprobó la configuración real del proyecto Supabase y no se lo modificó. `supabase-bootstrap-admin.md` separa la verificación de Auth de la inserción SQL para no dar `SELECT auth.users` al migrador.
+- **Revisión independiente:** el revisor comprobó el diff y no encontró hallazgos de seguridad; validó el alcance mínimo de los grants y la conservación de la separación entre `pilates_app` y el migrador. Tiempo acumulado aproximado: 1 min 25 s.
+- **Validación:** `npm.cmd run check:quick` pasó las 10 comprobaciones; Vitest 85/85, pytest 90 pasadas y 7 omitidas por falta del endpoint PostgreSQL, cobertura backend 83,94 %. `npm.cmd run test:postgres` no pudo iniciar: no está definida `PILATES_TEST_POSTGRES_URL`; por tanto, el cambio aún necesita ejecución contra PostgreSQL efímero/CI. No se modificó Supabase ni se crearon commits.
+
 ## Reanudación coordinada multi-user — 2026-12-07
 
 - Se reanuda el mismo árbol de trabajo `multi-user`; no se restablecieron ni descartaron cambios previos. No se conectará ni modificará el proyecto Supabase activo y no se crearán commits.

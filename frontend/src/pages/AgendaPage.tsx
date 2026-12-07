@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
 import { SessionCard } from '../components/SessionCard';
-import { dateKey, formatDay, mondayOf, shiftDate } from '../domain/dates';
+import {
+  CENTER_TIME_ZONE,
+  dateKey,
+  formatDay,
+  mondayOf,
+  parseCenterDateTime,
+  shiftDate,
+} from '../domain/dates';
 import { formatSessionInterval } from '../domain/schedules';
 import type { PilatesSession } from '../types';
 
@@ -234,7 +241,9 @@ export function AgendaPage({
                   </p>
                 ) : (
                   changes.map((change) => {
-                    const changeDate = new Date(change.session.startsAt);
+                    const changeDate = parseCenterDateTime(
+                      change.session.startsAt,
+                    );
                     const dateLabel =
                       dateKey(changeDate) === dateKey(new Date())
                         ? 'Hoy'
@@ -265,6 +274,7 @@ export function AgendaPage({
                           <br />
                           {dateLabel},{' '}
                           {new Intl.DateTimeFormat('es-ES', {
+                            timeZone: CENTER_TIME_ZONE,
                             hour: '2-digit',
                             minute: '2-digit',
                           }).format(changeDate)}

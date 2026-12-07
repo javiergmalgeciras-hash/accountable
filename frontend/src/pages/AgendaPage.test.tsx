@@ -77,4 +77,21 @@ describe('fecha seleccionada en la agenda', () => {
     expect(changeDetails).toHaveTextContent(`${expectedChangeDate}, 09:00`);
     expect(dateKey(new Date(`${requestedDate}T12:00:00`))).toBe(requestedDate);
   });
+
+  it.each(['UTC', 'Europe/Madrid'])(
+    'mantiene la hora de los cambios en Europe/Madrid con TZ=%s',
+    async (hostTimeZone) => {
+      vi.stubEnv('TZ', hostTimeZone);
+      try {
+        render(<AgendaHarness />);
+
+        expect(await screen.findByText('09:00–10:00')).toBeInTheDocument();
+        expect(
+          document.querySelector('.changes-panel .change-item p'),
+        ).toHaveTextContent(', 09:00');
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
 });
