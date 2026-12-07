@@ -1,5 +1,17 @@
 # Estado del proyecto
 
+## Diseño previo a Build — 2026-12-07
+
+- `intent.md`, la especificación, `AGENTS.md` y `docs/TECH_STACK.md` ahora describen los dos roles, el alta de alumnos, el cambio de contraseña inicial y la baja que desactiva acceso sin borrar historial.
+- Las copias semanales y la exportación JSON permanecen como requisitos. El almacenamiento, la restauración y la estructura JSON quedan para la planificación de implementación.
+- Build no se ha iniciado y no se modificó código. La skill `brand` aún no pudo actualizarse: la ACL de Windows deniega la escritura de `.agents/skills/brand/SKILL.md`, incluso tras la solicitud de escalación; su texto sigue contradiciendo el portal de alumnos.
+
+## Especificación objetivo del cambio multi-user — 2026-12-07
+
+- `docs/spec.md` y las fichas de `docs/specs/` describen ahora el producto objetivo de `docs/changes/multi-user/intent.md`: roles de administradora y alumno, portal de autoservicio, búsqueda, cuentas, agenda, política y derechos de recuperación, calendario, administración y despliegue compartido.
+- Se añadieron `usuarios-y-acceso.md` y `administracion.md`; se actualizaron las áreas existentes y se aplicó la identidad Regimental Blue y las pautas de tipografía, accesibilidad y lenguaje de la skill `brand`.
+- En ese momento no se había alineado aún `docs/TECH_STACK.md` ni la skill `brand`; la discrepancia se resolvió después para `docs/TECH_STACK.md` y continúa pendiente para la skill por la ACL de Windows.
+
 ## Especificación organizada por área — 2026-12-07
 
 - `docs/spec.md` conserva el resumen del producto y añade un índice a nueve fichas en `docs/specs/`. Los requisitos, reglas, modelo, flujos, interfaz, criterios y decisiones pendientes se reorganizaron sin cambiar su contenido funcional.

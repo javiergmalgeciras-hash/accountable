@@ -1,31 +1,29 @@
 # Especificación del producto — Belén Pilates
 
-**Estado:** MVP local implementado. Esta rama especifica el producto objetivo tras incorporar modo oscuro. La verificación más reciente del proyecto está registrada en `docs/STATUS.md`.
+**Estado:** producto objetivo tras integrar el cambio multi-user. La ejecución y la validación actuales se registran en `docs/STATUS.md`.
 
 ## Problema
 
-La escuela de pilates, con aproximadamente 50–150 alumnos (estimación pendiente de validar), gestiona las ausencias y las recuperaciones por teléfono o presencialmente. La administradora necesita consultar las plazas disponibles y registrar cambios con rapidez para evitar duplicidades y sobreocupación.
+La escuela de pilates, con aproximadamente 50–150 alumnos (estimación pendiente de validar), gestiona ausencias y recuperaciones por teléfono o presencialmente. La administradora necesita consultar plazas y gestionar el centro con rapidez; los alumnos necesitan acceder a sus propias clases y reservas sin consultar información de otras personas.
 
-Los alumnos comunican sus solicitudes por los canales habituales. La administradora es la única usuaria funcional de la aplicación; los alumnos no acceden a ella.
+## Producto objetivo
 
-## Producto actual
+Belén Pilates es una aplicación web para administrar una escuela de pilates con dos roles: Administradora y Alumno. La administradora gestiona alumnos, cuentas, grupos, horarios, clases, ausencias, recuperaciones, ajustes, búsquedas, correcciones y exportaciones. Cada alumno inicia sesión para consultar sus clases y recuperaciones, comunicar ausencias y reservar recuperaciones elegibles. Dar de baja a un alumno desactiva su acceso y conserva sus registros históricos.
 
-Belén Pilates es una aplicación de gestión para que la administradora mantenga alumnos, grupos, horarios, sesiones y días no lectivos; consulte la ocupación; registre ausencias; y reserve recuperaciones compatibles. El MVP funciona localmente y ofrece cinco áreas: Agenda, Alumnos, Grupos y horarios, Ausencias y recuperaciones, y Calendario del centro.
+Las recuperaciones respetan una política configurable por el centro, la capacidad disponible y el tipo de clase. El calendario distingue clases puntuales y festivos; las clases recurrentes continúan en días festivos. La aplicación es adaptable a móvil y escritorio y conserva la identidad Regimental Blue.
 
-La aplicación de desarrollo utiliza React, TypeScript y Vite en el frontend, una API JSON con FastAPI, SQLite local con SQLAlchemy Core y migraciones Alembic. Incluye datos ficticios y pruebas con Vitest, pytest y Playwright. La agenda diaria es la vista inicial y también existe una vista semanal.
-
-La interfaz ofrece modo claro y modo oscuro para la administradora. Si no hay una preferencia guardada, se inicia en modo claro. La selección se conserva al recargar la aplicación y no sigue automáticamente la preferencia del sistema operativo.
-
-La aplicación está pensada para una administradora. El desarrollo local conserva el flujo simulado previsto por el curso. Supabase Auth/Postgres, RLS y Render corresponden a una fase posterior; cuando se incorpore autenticación, habrá una cuenta de administradora, sin registro público ni cuentas de alumnos. OpenRouter pertenece al capstone y no forma parte del MVP.
+El frontend usa React, TypeScript y Vite; la API usa FastAPI y SQLAlchemy Core. Producción usa PostgreSQL y Supabase Auth con autorización por rol; Render sirve la API y el frontend compilado. El desarrollo local y las pruebas conservan SQLite, y las pruebas usan cuentas sintéticas sin conectarse a Supabase.
 
 ## Especificación por área
 
-- [Alcance general](specs/alcance.md): usuarios, alcance, límites y criterios globales.
-- [Alumnos](specs/alumnos.md): registros, búsqueda, datos e historial.
-- [Grupos y horarios](specs/grupos-y-horarios.md): niveles, modalidades, capacidad, asignaciones y recurrencias.
-- [Agenda](specs/agenda.md): sesiones, ocupación y plazas disponibles.
-- [Ausencias y recuperaciones](specs/ausencias-y-recuperaciones.md): preaviso, elegibilidad, reservas y decisiones pendientes.
-- [Calendario del centro](specs/calendario-del-centro.md): festivos, fechas no lectivas y sesiones habilitadas.
-- [Apariencia](specs/apariencia.md): modos claro y oscuro e identidad visual.
-- [Interfaz y accesibilidad](specs/interfaz-y-accesibilidad.md): navegación, adaptación y accesibilidad transversal.
-- [Diseño técnico y ejecución](specs/tecnico.md): arquitectura local, pruebas y fases técnicas.
+- [Alcance general](specs/alcance.md): producto, roles, privacidad y límites.
+- [Usuarios y acceso](specs/usuarios-y-acceso.md): autenticación, cuentas, permisos y aislamiento de datos.
+- [Alumnos](specs/alumnos.md): datos del alumno, identificadores, registros e historial.
+- [Administración](specs/administracion.md): búsqueda global, políticas, correcciones, copias y exportación.
+- [Grupos y horarios](specs/grupos-y-horarios.md): tipos de clase, programación puntual y recurrencias.
+- [Agenda](specs/agenda.md): calendario de clases, capacidad y plazas.
+- [Ausencias y recuperaciones](specs/ausencias-y-recuperaciones.md): elegibilidad, derechos, reservas y vencimientos.
+- [Calendario del centro](specs/calendario-del-centro.md): festivos, visibilidad y clases en esas fechas.
+- [Apariencia](specs/apariencia.md): temas, menú de usuario e identidad visual.
+- [Interfaz y accesibilidad](specs/interfaz-y-accesibilidad.md): navegación, privacidad visual y adaptación a pantallas.
+- [Diseño técnico y ejecución](specs/tecnico.md): persistencia, autenticación, despliegue y pruebas.

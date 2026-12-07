@@ -32,7 +32,8 @@ The application remains responsive, with particular attention to Android mobile 
 - Only administrators can create student accounts. There is no public sign-up page.
 - Full name and phone number are mandatory for every student. Student names may be duplicated. Phone numbers are normalized before uniqueness validation and must be unique.
 - Each authenticated student has a unique email address. Their account is linked to the student record through an immutable internal student identifier that is independent of name, phone number and email.
-- Only administrators can create student accounts. The administrator provides the student's email address and establishes an initial password, then communicates the initial credentials privately to the student. Students must change the initial password on first sign-in.
+- When creating a student account, the administrator provides the student's email address and establishes an initial password, then communicates the initial credentials privately to the student. Students must change the initial password on first sign-in.
+- Deactivating a student disables that student's application access while preserving the student record and historical business records.
 - Passwords are never stored in application business tables or exposed through logs or API responses. Automated password recovery is outside the scope of this change.
 - The browser holds only the Supabase publishable key. The backend validates authentication and enforces authorization on protected API requests.
 - Students cannot retrieve other students' personal information through the API, even when bypassing the frontend.
@@ -52,7 +53,7 @@ The application remains responsive, with particular attention to Android mobile 
 - The administrator's quick absence action lets them search for a student, choose one of their classes and record the absence.
 - Administrator search ignores case and finds students by name or phone, and groups by name, level or modality where applicable. Search behaves consistently on SQLite and PostgreSQL.
 - The user menu remembers the chosen theme. System follows the device's setting.
-- Weekly backups and JSON export remain required, with administrator-only access.
+- Weekly backups and JSON export remain required, with administrator-only access. Decisions about backup storage, restoration and JSON structure are deferred to implementation planning and must not remove these requirements.
 - The settings live in `.env`, including DATABASE_URL, SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY. Secrets are never committed.
 - End-to-end tests and ui-check use synthetic accounts and isolated data, never real passwords or the live Supabase project. CI needs no secrets.
 - The application requires an internet connection to use Supabase. Automated tests continue working offline.
@@ -94,3 +95,4 @@ The application remains responsive, with particular attention to Android mobile 
 17. Student names may be duplicated; full names and phone numbers are mandatory; phone numbers are normalized before uniqueness validation; authenticated student emails are unique; and student records use immutable internal identifiers independent of those values.
 18. Administrators create student accounts with an initial password communicated privately; students must change it on first sign-in, and passwords never enter business tables, logs or API responses.
 19. Unused recovery entitlements expire at the end of their applicable recovery period and cannot be accumulated, transferred or reused. A missed confirmed recovery booking consumes its entitlement without granting another.
+20. Deactivating a student disables their application access while preserving their student record and historical business records.

@@ -2,42 +2,42 @@
 
 ## 2. Requisitos funcionales
 
-| ID    | Requisito                                                                                                                                                                                                                                        |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| RF-07 | La administradora puede registrar una ausencia para un alumno asignado a una sesión. Se acepta solo si se registra al menos 24 horas antes del inicio. Al aceptarla, se libera la plaza. Si no cumple el plazo, se rechaza con un mensaje claro. |
-| RF-08 | Una ausencia comunicada antes de la sesión original puede tener una recuperación reservada por adelantado. La sesión alternativa debe tener plaza y coincidir en nivel y modalidad con la sesión original.                                       |
-| RF-09 | La sesión de recuperación debe celebrarse dentro de los siete días naturales posteriores a la fecha de la sesión original; el séptimo día está incluido.                                                                                         |
-| RF-10 | Antes de confirmar una recuperación, la aplicación muestra un resumen. Una recuperación confirmada no ofrece una acción de cancelación desde la interfaz. Las correcciones administrativas siguen pendientes de definición.                      |
+| ID    | Requisito                                                                                                                                                                                                                                                                                    |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RF-07 | Un alumno puede comunicar una ausencia antes del inicio de una de sus clases y la administradora puede registrarla. Se acepta si cumple el preaviso mínimo vigente; si no, se rechaza y no genera derecho de recuperación.                                                                   |
+| RF-08 | Una ausencia elegible genera exactamente un derecho de recuperación. El alumno o la administradora pueden reservarlo por adelantado en una clase con plaza del mismo tipo: individual con individual o grupal con grupal. El nivel y la modalidad no restringen la compatibilidad.           |
+| RF-09 | El derecho puede usarse durante el período configurado en días naturales después de la fecha de la clase original. El valor inicial es siete días; el séptimo día está incluido. Los derechos no utilizados vencen al final del período; no se acumulan, no se transfieren ni se reutilizan. |
+| RF-10 | Antes de confirmar una reserva se muestra un resumen. El alumno no puede cancelar una recuperación confirmada. Las correcciones administrativas siguen el registro de auditoría definido en [Administración](administracion.md).                                                             |
 
 ## 3. Reglas de negocio
 
-3. Una ausencia libera una plaza solo después de superar la validación del preaviso mínimo de 24 horas.
-4. Una recuperación requiere plaza disponible, el mismo nivel y modalidad que la sesión original y una fecha dentro del plazo inclusivo de siete días naturales.
-5. Se puede reservar una recuperación antes de que tenga lugar la sesión original si la ausencia se registró a tiempo.
-6. La interfaz no permite cancelar una recuperación confirmada.
+- La ausencia debe comunicarse antes del inicio de la clase y cumplir el preaviso mínimo configurado. Una ausencia que no cumple ambas condiciones no libera una plaza ni genera un derecho de recuperación.
+- Cada ausencia elegible genera exactamente un derecho. Su período y el preaviso aplicable quedan asociados al registrarse la ausencia; los cambios posteriores de política no los modifican.
+- Una recuperación necesita una plaza disponible, una fecha dentro del período aplicable después de la fecha de la clase original y el mismo tipo que la clase original. El único criterio de compatibilidad es individual con individual o grupal con grupal; nivel y modalidad no restringen la reserva.
+- Se puede reservar una recuperación antes de que tenga lugar la clase original si la ausencia ya se registró y es elegible.
+- El alumno no puede cancelar una recuperación confirmada. Si se pierde una clase de recuperación confirmada, el derecho se consume y no genera otro derecho.
+- Las solicitudes concurrentes no pueden sobreocupar una clase ni consumir dos veces el mismo derecho.
+- Los derechos vencidos no pueden acumularse, transferirse ni reutilizarse.
 
 ## 4. Modelo de información
 
-- **Ausencia:** ID, alumno, sesión habitual afectada, fecha y hora de registro y estado.
-- **Recuperación:** ID, ausencia de origen, sesión alternativa y estado. Una reserva confirmada incrementa la ocupación de la sesión alternativa.
+- **Ausencia:** ID, alumno, clase habitual afectada, fecha y hora de registro, estado y condiciones de política aplicables al registrarla.
+- **Derecho de recuperación:** ID de la ausencia de origen, período aplicable, fecha de vencimiento y estado de uso o vencimiento. Cada ausencia elegible produce exactamente uno.
+- **Reserva de recuperación:** ID del derecho, clase alternativa y estado. Una reserva confirmada incrementa las plazas reservadas de la clase; perderla consume el derecho.
 
 ## 5. Flujos principales
 
 ### Ausencias
 
-Desde una sesión habitual, la administradora selecciona un alumno asignado. El sistema compara el momento del registro con el inicio de la clase. Con al menos 24 horas de preaviso, confirma la ausencia y libera la plaza. Con menos tiempo, rechaza la operación sin modificar la sesión.
+El alumno selecciona una de sus clases y comunica la ausencia antes de que empiece. La administradora puede hacer lo mismo mediante la búsqueda rápida descrita en [Administración](administracion.md). El sistema compara el momento del registro con el inicio de la clase usando el preaviso vigente. Si la ausencia es elegible, la confirma, libera la plaza y genera un único derecho de recuperación con las condiciones de política vigentes. Si se comunica después del inicio o no cumple el preaviso, rechaza la ausencia sin liberar la plaza ni generar un derecho.
 
 ### Recuperaciones
 
-Desde una ausencia elegible, la administradora busca sesiones con plaza, nivel y modalidad coincidentes y fecha dentro del plazo. Selecciona una opción, revisa el resumen y confirma. La ocupación se actualiza y la interfaz no ofrece cancelar la recuperación.
+Desde un derecho elegible, el alumno o la administradora busca clases con plaza del mismo tipo que la clase original y fecha dentro del período aplicable. Selecciona una opción, revisa el resumen y confirma. La reserva actualiza los totales de plazas. El alumno no puede cancelar una reserva confirmada.
 
 ## 8. Criterios de aceptación
 
-6. Una ausencia registrada exactamente 24 horas antes se acepta y libera una plaza; con menos preaviso se rechaza sin modificar la sesión.
-7. Las recuperaciones propuestas coinciden en nivel y modalidad, tienen plaza y caen dentro de los siete días naturales posteriores, incluido el séptimo.
-8. Se puede reservar por adelantado una recuperación para una ausencia válida anterior a la sesión original; la confirmación ocupa plaza y no se puede cancelar desde la interfaz.
-
-## 9. Decisiones pendientes
-
-2. **Correcciones:** definir cuándo puede revertirse un error administrativo que afecta una recuperación confirmada.
-3. **Derecho de recuperación:** confirmar si cada ausencia genera como máximo una recuperación y qué ocurre si no se utiliza.
+6. La ausencia comunicada antes de la clase y con el preaviso mínimo vigente libera una plaza y genera un derecho; una ausencia que incumple cualquiera de esas condiciones no genera derecho. Con el valor inicial, exactamente 24 horas de preaviso se aceptan.
+7. Las recuperaciones requieren plaza, coinciden en tipo de clase y caen dentro del período en días naturales posterior a la clase original. No se restringen por nivel o modalidad.
+8. Una ausencia elegible puede reservarse por adelantado. Cada ausencia genera un solo derecho; los derechos vencen, no se acumulan ni transfieren, y una reserva confirmada perdida consume el derecho.
+9. Las solicitudes concurrentes no sobreocupan clases ni consumen dos veces el mismo derecho; el alumno no puede cancelar una recuperación confirmada.

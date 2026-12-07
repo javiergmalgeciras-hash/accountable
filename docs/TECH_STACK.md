@@ -9,7 +9,7 @@ Este proyecto conserva la arquitectura y las herramientas del curso AI SDLC de E
 3. **API:** el frontend obtiene y modifica datos mediante la API JSON del backend.
 4. **Persistencia local de desarrollo:** SQLite con SQLAlchemy Core; no se usa SQL directo en la aplicación. La base local se inicializa con datos de ejemplo.
 5. **Migraciones:** Alembic actualiza el esquema al evolucionar la aplicación y ejecuta las migraciones al iniciar el backend.
-6. **Persistencia compartida, en la fase correspondiente:** Supabase proporciona PostgreSQL y Supabase Auth. Las migraciones específicas de Postgres habilitan Row Level Security (RLS).
+6. **Persistencia compartida, en la fase correspondiente:** Supabase proporciona PostgreSQL y Supabase Auth para los roles Administradora y Alumno. Las migraciones específicas de Postgres habilitan Row Level Security (RLS) para reforzar la autorización por rol y el aislamiento de los datos del alumno.
 7. **Despliegue, en la fase correspondiente:** Render ejecuta un servicio web definido en render.yaml. FastAPI sirve la API y el frontend compilado.
 
 No se añade un stack paralelo de PWA, persistencia exclusiva en el dispositivo, servicio de correo o integración de copias con Drive. El diseño mobile-first es una pauta de interfaz recogida en .agents/skills/brand/SKILL.md, no un requisito de arquitectura.
@@ -21,21 +21,21 @@ El curso conserva dos modos con propósitos diferentes:
 - **Desarrollo local:** npm run dev ejecuta frontend y backend juntos, con SQLite y datos de ejemplo. Las pruebas usan sus propias bases SQLite. Este modo no representa el almacenamiento final de la aplicación desplegada.
 - **Aplicación compartida:** después de configurar Supabase, npm start compila el frontend y ejecuta la aplicación como en Render, conectada a PostgreSQL y Supabase Auth. La configuración se guarda en .env local y en las variables de entorno de Render; nunca se escribe en render.yaml ni se comparte en el repositorio.
 
-La integración real de autenticación se introduce en Semana 1, día 5. Se usa Supabase Auth con correo y contraseña, sin registro público; se provisiona la cuenta de la única administradora. Los alumnos no son usuarios ni tienen acceso a la aplicación. La fase local anterior sigue el flujo simulado que especifican las instrucciones del curso, adaptado a una sola administradora.
+La integración real de autenticación se introduce en Semana 1, día 5. Supabase Auth usa correo y contraseña para los dos roles, sin registro público. Las administradoras crean las cuentas de los alumnos, comunican las credenciales iniciales de forma privada y el alumno cambia la contraseña en su primer inicio de sesión; cada cuenta de alumno se vincula mediante un identificador interno inmutable. Dar de baja a un alumno desactiva el acceso a la aplicación y conserva su historial. El backend valida y autoriza cada solicitud protegida, también cuando existe una sesión activa, y RLS refuerza el aislamiento en PostgreSQL. La fase local anterior conserva el flujo simulado previsto por el curso y la persistencia SQLite para desarrollo y pruebas.
 
 La aplicación compartida usa DATABASE_URL, SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY, almacenadas en .env local y en las variables de entorno de Render. La cuenta del capstone usa OPENROUTER_API_KEY en .env y en Render. No guardes valores secretos en Git ni en render.yaml.
 
 ## Fases técnicas y metodológicas
 
-| Fase del curso | Herramientas y resultado técnico |
-|---|---|
-| Semana 1, día 3 — MVP | Plan, Design, Build, Test, Deploy y Maintain para el dominio de pilates. Aplicación local con React/Vite, FastAPI, SQLite, datos de ejemplo y pruebas. |
-| Semana 1, día 4 — Harness | Estándares, npm run check, npm run check:quick, npm run format, hooks de Git y del agente, gitleaks y CI en GitHub. El ejercicio de modo oscuro se desarrolla como un cambio separado a través del AI SDLC. |
-| Semana 1, día 5 — Agentes y aplicación compartida | Subagentes reviewer y ui-check; autenticación, búsqueda y menú; Supabase Auth/Postgres, RLS, revisión de base de datos y despliegue en Render después de CI. |
-| Semana 2, día 1 — Worktrees | Se conserva el ejercicio de Git worktrees y el trabajo aislado en paralelo. |
-| Semana 2, días 2 y 3 — Trabajo en equipo | Se conservan la preparación de main, trabajo paralelo, integración, revisiones, pruebas y refactorización. Los ejemplos de productos, ventas y contabilidad se traducen a tareas del dominio de pilates. |
-| Semana 2, día 4 — Fábrica de software | Se conservan los agentes en GitHub, Actions, issues, ramas, pull requests, revisión y gates de CI. Las tareas automatizadas corresponden al dominio de pilates, no a contabilidad. |
-| Semana 2, día 5 — Capstone | Se conserva la integración de OpenRouter. El asistente adaptado a pilates es una extensión del curso, separada del MVP inicial; las pruebas no llaman a un modelo real. |
+| Fase del curso                                    | Herramientas y resultado técnico                                                                                                                                                                            |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Semana 1, día 3 — MVP                             | Plan, Design, Build, Test, Deploy y Maintain para el dominio de pilates. Aplicación local con React/Vite, FastAPI, SQLite, datos de ejemplo y pruebas.                                                      |
+| Semana 1, día 4 — Harness                         | Estándares, npm run check, npm run check:quick, npm run format, hooks de Git y del agente, gitleaks y CI en GitHub. El ejercicio de modo oscuro se desarrolla como un cambio separado a través del AI SDLC. |
+| Semana 1, día 5 — Agentes y aplicación compartida | Subagentes reviewer y ui-check; roles Administradora y Alumno, autenticación, autorización, búsqueda y menú; Supabase Auth/Postgres, RLS, revisión de base de datos y despliegue en Render después de CI.   |
+| Semana 2, día 1 — Worktrees                       | Se conserva el ejercicio de Git worktrees y el trabajo aislado en paralelo.                                                                                                                                 |
+| Semana 2, días 2 y 3 — Trabajo en equipo          | Se conservan la preparación de main, trabajo paralelo, integración, revisiones, pruebas y refactorización. Los ejemplos de productos, ventas y contabilidad se traducen a tareas del dominio de pilates.    |
+| Semana 2, día 4 — Fábrica de software             | Se conservan los agentes en GitHub, Actions, issues, ramas, pull requests, revisión y gates de CI. Las tareas automatizadas corresponden al dominio de pilates, no a contabilidad.                          |
+| Semana 2, día 5 — Capstone                        | Se conserva la integración de OpenRouter. El asistente adaptado a pilates es una extensión del curso, separada del MVP inicial; las pruebas no llaman a un modelo real.                                     |
 
 Las fases iniciales no deben adelantarse: el MVP local precede al harness; Supabase Auth y Render se incorporan en Semana 1, día 5; OpenRouter se incorpora en el capstone.
 

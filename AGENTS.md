@@ -14,8 +14,8 @@ Este repositorio sigue el curso AI SDLC de Ed Donner. Se conserva su arquitectur
 
 ## Reglas de adaptación
 
-- La administradora es la única usuaria funcional de la escuela. Los alumnos no acceden a la aplicación.
-- Conserva el mecanismo técnico de autenticación del curso en la fase indicada en `docs/TECH_STACK.md`; habrá una cuenta de administradora y no habrá registro público ni cuentas de alumnos.
+- La aplicación tiene exactamente dos roles funcionales: Administradora y Alumno. La administradora gestiona la escuela; los alumnos acceden a sus propias clases y reservas y a las acciones autorizadas en las fichas de producto.
+- Conserva el mecanismo técnico de autenticación del curso en la fase indicada en `docs/TECH_STACK.md`. No hay registro público; solo las administradoras pueden crear cuentas de alumnos. Dar de baja a un alumno desactiva su acceso y conserva sus registros históricos.
 - Mantén el orden original de incorporación de SQLite local, harness y CI, Supabase Auth/Postgres, Render y OpenRouter. No adelantes una integración a una fase anterior.
 - Aplica la identidad visual de pilates sin convertir el diseño mobile-first en un requisito de PWA, instalación u operación offline.
 

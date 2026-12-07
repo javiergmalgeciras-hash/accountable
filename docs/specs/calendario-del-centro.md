@@ -2,13 +2,14 @@
 
 ## 2. Requisitos funcionales
 
-| ID    | Requisito                                                                                                                                                                                |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| RF-11 | La administradora puede marcar fechas como festivas o no lectivas y habilitar sesiones en ellas. La conducta predeterminada de las recurrencias en festivos sigue pendiente de decisión. |
+| ID    | Requisito                                                                                                                                                                                                                    |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| RF-11 | La administradora puede marcar festivos y distinguirlos visualmente. Las clases recurrentes continúan en esas fechas; un festivo no las cancela ni impide las reservas. Las clases puntuales se distinguen en el calendario. |
 
 ## 3. Reglas de negocio
 
-10. En días no lectivos la aplicación permite habilitar sesiones manualmente. No se presupone si las recurrencias se suspenden o continúan.
+- Los festivos son informativos. Las clases recurrentes continúan según su horario y los festivos no cancelan clases ni impiden reservas.
+- Las clases puntuales y los festivos son visualmente distinguibles en el calendario.
 
 ## 4. Modelo de información
 
@@ -19,12 +20,8 @@
 
 ### Calendario del centro
 
-La administradora marca fechas festivas o no lectivas y puede habilitar sesiones en ellas. La aplicación muestra etiquetas textuales para las fechas y sesiones; la conducta automática de las recurrencias en festivos sigue pendiente.
+La administradora marca fechas festivas o no lectivas. La aplicación las distingue visualmente y muestra las clases programadas en esas fechas. Las recurrencias continúan y el alumno puede consultar y reservar según las reglas habituales.
 
 ## 8. Criterios de aceptación
 
-9. La administradora puede marcar días no lectivos y habilitar sesiones en ellos sin aplicar una política automática pendiente a las recurrencias.
-
-## 9. Decisiones pendientes
-
-1. **Festivos:** decidir si las sesiones recurrentes se suspenden por defecto y cómo se reactivan.
+9. Los festivos se distinguen visualmente, las clases recurrentes continúan y las fechas festivas no impiden reservar. Las clases puntuales también se identifican en el calendario.
