@@ -1,5 +1,12 @@
 # Estado del proyecto
 
+## Arranque local de producción — 2026-12-08
+
+- Se añadió `npm start`: desde la raíz, `npm.cmd start` en Windows PowerShell (`npm start` en macOS/Linux) compila `frontend/` y ejecuta `backend.app.main:app` en `http://127.0.0.1:8000`. FastAPI sirve la SPA compilada y la API.
+- El arranque carga la configuración local con `uv run --env-file .env`; las migraciones usan `DATABASE_URL` y `MIGRATION_DATABASE_URL`, y la autenticación usa `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` y la clave de servidor `SUPABASE_SECRET_KEY`. `npm run dev` conserva SQLite y datos sintéticos.
+- **Validación aislada:** `npm.cmd run build --workspace frontend` pasó. FastAPI arrancó con `uv run --env-file` y configuración sintética, migró una SQLite temporal hasta `0006_student_account_status`, devolvió `/api/health` en modo `local` y sirvió `/` con HTTP 200. `/api/auth/config` devolvió únicamente la URL y clave publicable ficticias; la clave de servidor no apareció en la respuesta. No se conectó ni modificó Supabase.
+- Ver [README.md](../README.md#run-the-shared-app-locally) para los pasos exactos.
+
 ## Cierre de Build multi-user — 2026-12-08
 
 - **Fases:** quedan implementadas las siete fases aprobadas del plan. La integración conserva SQLite local, Supabase Auth/PostgreSQL en el orden previsto, los roles Administradora/Alumno, las reservas y correcciones auditadas, scheduling, portal privado, exportación/restauración de negocio y preparación Render. Se actualizaron las fichas afectadas de `docs/specs/` y se corrigieron los hallazgos relevantes del reviewer, incluida la proyección segura de cuentas PostgreSQL y el cast de tipos de `app_export_accounts()`.

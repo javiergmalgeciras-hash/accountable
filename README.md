@@ -53,17 +53,17 @@ Just ask your coding agent. It knows it's working on this course, and the guides
 
 You can follow the whole course with your own build. On each day that we work on Accountable with a coding agent, my version at the end of the day is on its own branch:
 
-| Command | What it gets you |
-|---|---|
-| `git checkout main` | Your own build. When you first clone, it's the starting point: the documents in `docs/` and nothing set up yet |
-| `git checkout week1day2-end` | My setup from Week 1 Day 2 in Claude Code: permissions, the Playwright MCP server, the brand skill and the frontend-design plugin |
-| `git checkout week1day3-end` | My build from Week 1 Day 3 in Claude Code: the MVP of the sales CRM, with its documents and tests |
-| `git checkout week1day4-end` | My build from Week 1 Day 4 in Claude Code: the harness (my coding standards, `npm run check`, hooks and CI) and dark mode. Install gitleaks first, as the Day 4 instructions show, because its commit hook needs it |
+| Command                      | What it gets you                                                                                                                                                                                                                                                                        |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `git checkout main`          | Your own build. When you first clone, it's the starting point: the documents in `docs/` and nothing set up yet                                                                                                                                                                          |
+| `git checkout week1day2-end` | My setup from Week 1 Day 2 in Claude Code: permissions, the Playwright MCP server, the brand skill and the frontend-design plugin                                                                                                                                                       |
+| `git checkout week1day3-end` | My build from Week 1 Day 3 in Claude Code: the MVP of the sales CRM, with its documents and tests                                                                                                                                                                                       |
+| `git checkout week1day4-end` | My build from Week 1 Day 4 in Claude Code: the harness (my coding standards, `npm run check`, hooks and CI) and dark mode. Install gitleaks first, as the Day 4 instructions show, because its commit hook needs it                                                                     |
 | `git checkout week1day5-end` | My build from Week 1 Day 5 in Claude Code: the reviewer and ui-check subagents, then sign-in with Supabase, search and the user menu, ready to deploy to Render. To run it against Supabase or deploy it, you need your own Supabase project and `.env`, as the Day 5 instructions show |
-| `git checkout week2day2-end` | My build from Week 2 Day 2: products and company settings, built as two features at the same time |
-| `git checkout week2day3-end` | My build from Week 2 Day 3: quotes, invoices and bills, the cash flow chart and one Money section |
-| `git checkout week2day4-end` | My build from Week 2 Day 4, from a software factory on GitHub: the double-entry books, profit and loss, a balance sheet, the journal, aged balances, and an invoice made from an accepted quote |
-| `git checkout week2day5-end` | My build from Week 2 Day 5: the AI Copilot. It needs an OpenRouter key in your `.env`, as the Day 5 instructions show |
+| `git checkout week2day2-end` | My build from Week 2 Day 2: products and company settings, built as two features at the same time                                                                                                                                                                                       |
+| `git checkout week2day3-end` | My build from Week 2 Day 3: quotes, invoices and bills, the cash flow chart and one Money section                                                                                                                                                                                       |
+| `git checkout week2day4-end` | My build from Week 2 Day 4, from a software factory on GitHub: the double-entry books, profit and loss, a balance sheet, the journal, aged balances, and an invoice made from an accepted quote                                                                                         |
+| `git checkout week2day5-end` | My build from Week 2 Day 5: the AI Copilot. It needs an OpenRouter key in your `.env`, as the Day 5 instructions show                                                                                                                                                                   |
 
 Commit your own changes before you switch branches. From Week 2 Day 2 on, run `npm run seed` after you switch, then `npm run dev`. `npm run seed` brings your local database up to date and puts the sample data back, and it asks first: type `yes`.
 
@@ -91,6 +91,16 @@ I'd love to see what you build! Please share it with a pull request to `communit
 **Day 4: Harness engineering.** Add a harness to Accountable: your coding standards, `npm run check`, hooks for git and your coding agent, and CI on GitHub. Then add dark mode through the six stages, with the harness in place. Every prompt is in [course/instructions/week1day4.md](course/instructions/week1day4.md). My build: install gitleaks as the instructions show, then `git checkout week1day4-end` and `npm run dev`.
 
 **Day 5: Subagents and Agent Teams.** Add two subagents, a code reviewer and a UI checker. Then take one change through the six stages: sign-in and a shared database on Supabase, search, and a user menu, ending with the app live on Render. I build it with an agent team on camera, as a demo. Every prompt is in [course/instructions/week1day5.md](course/instructions/week1day5.md). My build: `git checkout week1day5-end` and `npm run dev`, which runs it on your computer with sample data and no Supabase. To run it against Supabase or deploy it, first set up your own Supabase project and write your `.env`, as the Day 5 instructions show.
+
+#### Run the shared app locally
+
+Before starting, create the repository-root `.env` with `DATABASE_URL`, `MIGRATION_DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY`, using your own Supabase settings. Follow the [Week 1 Day 5 instructions](course/instructions/week1day5.md) and [technical configuration](docs/specs/tecnico.md); see also the [administrator bootstrap](docs/runbooks/supabase-bootstrap-admin.md) and [restore runbook](docs/runbooks/supabase-restore.md). Keep this file private and never commit it. Then start the production-mode app from the repository root:
+
+```powershell
+npm.cmd start
+```
+
+On macOS or Linux, use `npm start`. The command builds `frontend/` and then runs FastAPI at <http://127.0.0.1:8000>. FastAPI serves both the built frontend and the API. Startup runs migrations using `DATABASE_URL` and `MIGRATION_DATABASE_URL`; authentication uses `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and the server-only `SUPABASE_SECRET_KEY`. Keep the terminal open while using the app and press Ctrl+C to stop it. This mode connects to the configured shared database, so use `npm.cmd run dev` for local development with SQLite and synthetic data.
 
 ### Week 2: Positioned for the industry of the future
 
