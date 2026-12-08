@@ -357,13 +357,8 @@ def test_fresh_migration_sets_role_boundaries_and_rls(
                     "SELECT has_database_privilege('pilates_app', current_database(), 'CREATE')"
                 )
             ).scalar_one()
-            assert connection.execute(
+            assert not connection.execute(
                 text("SELECT has_schema_privilege('pilates_migrator', 'auth', 'USAGE')")
-            ).scalar_one()
-            assert connection.execute(
-                text(
-                    "SELECT has_function_privilege('pilates_migrator', 'auth.uid()', 'EXECUTE')"
-                )
             ).scalar_one()
             assert not connection.execute(
                 text(
@@ -372,6 +367,18 @@ def test_fresh_migration_sets_role_boundaries_and_rls(
             ).scalar_one()
             assert not connection.execute(
                 text("SELECT has_schema_privilege('pilates_app', 'auth', 'USAGE')")
+            ).scalar_one()
+            assert not connection.execute(
+                text(
+                    "SELECT has_function_privilege('authenticated', "
+                    "'public.app_verified_auth_user_id()', 'EXECUTE')"
+                )
+            ).scalar_one()
+            assert not connection.execute(
+                text(
+                    "SELECT has_function_privilege('pilates_app', "
+                    "'public.app_verified_auth_user_id()', 'EXECUTE')"
+                )
             ).scalar_one()
             assert not connection.execute(
                 text(
@@ -399,6 +406,39 @@ def test_fresh_migration_sets_role_boundaries_and_rls(
                 ).scalar_one()
                 == "pilates_migrator"
             )
+            assert (
+                connection.execute(
+                    text(
+                        "SELECT pg_get_userbyid(proowner) FROM pg_proc "
+                        "WHERE oid = 'public.app_verified_auth_user_id()'::regprocedure"
+                    )
+                ).scalar_one()
+                == "pilates_migrator"
+            )
+            assert not connection.execute(
+                text(
+                    "SELECT prosecdef FROM pg_proc "
+                    "WHERE oid = 'public.app_verified_auth_user_id()'::regprocedure"
+                )
+            ).scalar_one()
+            assert connection.execute(
+                text(
+                    "SELECT proconfig FROM pg_proc "
+                    "WHERE oid = 'public.app_verified_auth_user_id()'::regprocedure"
+                )
+            ).scalar_one() == ["search_path=pg_catalog"]
+            for signature in (
+                "public.app_lookup_account(text)",
+                "public.app_is_admin()",
+                "public.app_student_id()",
+                "public.app_complete_initial_password_change(text)",
+            ):
+                definition = connection.execute(
+                    text("SELECT pg_get_functiondef(CAST(:signature AS regprocedure))"),
+                    {"signature": signature},
+                ).scalar_one()
+                assert "auth.uid()" not in definition
+                assert "public.app_verified_auth_user_id()" in definition
             assert connection.execute(
                 text(
                     """
@@ -482,8 +522,93 @@ def test_application_login_has_no_business_access_before_set_role(
                     ).scalar_one()
                     == 0
                 )
+                assert not connection.execute(
+                    text("SELECT public.app_is_admin()")
+                ).scalar_one()
+                assert (
+                    connection.execute(
+                        text("SELECT public.app_student_id()")
+                    ).scalar_one()
+                    is None
+                )
+
+        with direct_engine.connect() as connection:
+            with pytest.raises(DBAPIError) as helper_error, connection.begin():
+                connection.exec_driver_sql("SET LOCAL ROLE authenticated")
+                connection.execute(text("SELECT public.app_verified_auth_user_id()"))
+            assert getattr(helper_error.value.orig, "sqlstate", None) == "42501"
+
+        with direct_engine.connect() as connection:
+            with pytest.raises(DBAPIError) as rpc_error, connection.begin():
+                connection.exec_driver_sql("SET LOCAL ROLE authenticated")
+                connection.execute(
+                    text("SELECT set_config('request.jwt.claims', :claims, true)"),
+                    {
+                        "claims": json.dumps(
+                            {
+                                "sub": "00000000-0000-4000-8000-000000000103",
+                                "pilates.server_request": "1",
+                            }
+                        )
+                    },
+                )
+                connection.execute(
+                    text("SELECT public.app_deactivate_student_account(101)")
+                )
+            assert getattr(rpc_error.value.orig, "sqlstate", None) == "42501"
+
+        migration_engine = create_engine(harness.migration_url)
+        try:
+            with migration_engine.connect() as connection:
+                assert connection.execute(
+                    text(
+                        "SELECT active FROM public.application_accounts "
+                        "WHERE student_id = 101"
+                    )
+                ).scalar_one()
+        finally:
+            migration_engine.dispose()
     finally:
         direct_engine.dispose()
+
+
+def test_verified_request_identity_fails_closed_for_invalid_context(
+    postgres_migrated: PostgresHarness,
+) -> None:
+    engine = create_engine(postgres_migrated.migration_url)
+    cases = (
+        (None, None, None),
+        ("1", None, None),
+        ("1", "{}", None),
+        ("1", "{", None),
+        ("1", '{"sub":"not-a-uuid"}', None),
+        (None, '{"sub":"00000000-0000-4000-8000-000000000101"}', None),
+        (
+            "1",
+            '{"sub":"00000000-0000-4000-8000-000000000101"}',
+            "00000000-0000-4000-8000-000000000101",
+        ),
+    )
+    try:
+        with engine.connect() as connection:
+            for marker, claims, expected in cases:
+                with connection.begin():
+                    connection.execute(
+                        text(
+                            "SELECT set_config('pilates.server_request', :marker, true)"
+                        ),
+                        {"marker": marker or ""},
+                    )
+                    connection.execute(
+                        text("SELECT set_config('request.jwt.claims', :claims, true)"),
+                        {"claims": claims or ""},
+                    )
+                    actual = connection.execute(
+                        text("SELECT public.app_verified_auth_user_id()::text")
+                    ).scalar_one()
+                    assert actual == expected
+    finally:
+        engine.dispose()
 
 
 def test_application_transactions_scope_student_rows_and_reset_pooled_identity(

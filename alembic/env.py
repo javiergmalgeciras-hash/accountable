@@ -1,8 +1,8 @@
 from logging.config import fileConfig
 
-from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+from alembic import context
 from backend.app.tables import metadata
 
 config = context.config
@@ -33,6 +33,21 @@ def run_migrations_online() -> None:
             render_as_batch=supplied_connection.dialect.name == "sqlite",
         )
         with context.begin_transaction():
+            if supplied_connection.dialect.name == "postgresql":
+                current_revision = context.get_context().get_current_revision()
+                if current_revision in {
+                    None,
+                    "0001_initial",
+                    "0002_group_weekly_schedules",
+                    "0003_group_session_durations",
+                    "0004_session_tags",
+                }:
+                    # Revision 0005 contains historical SQL bodies that refer
+                    # to auth.uid(). Defer their body validation only until
+                    # revision 0007 replaces them inside this same transaction.
+                    supplied_connection.exec_driver_sql(
+                        "SET LOCAL check_function_bodies = off"
+                    )
             context.run_migrations()
         return
 
@@ -58,9 +73,13 @@ def run_migrations_online() -> None:
             with context.begin_transaction():
                 context.run_migrations()
             if sqlite:
-                violations = connection.exec_driver_sql("PRAGMA foreign_key_check").all()
+                violations = connection.exec_driver_sql(
+                    "PRAGMA foreign_key_check"
+                ).all()
                 if violations:
-                    raise RuntimeError("La migración SQLite dejó referencias inválidas.")
+                    raise RuntimeError(
+                        "La migración SQLite dejó referencias inválidas."
+                    )
         finally:
             if sqlite:
                 if connection.in_transaction():

@@ -1,5 +1,13 @@
 # Estado del proyecto
 
+## Compatibilidad con el esquema Auth administrado — 2026-12-08
+
+- Se añadió la migración hacia delante `0007_verified_request_identity`; las revisiones `0005` y `0006` quedan intactas para conservar la historia de entornos persistentes. Tras actualizar, las cuatro funciones de autorización usan `public.app_verified_auth_user_id()` en lugar de `auth.uid()`.
+- El helper lee el `sub` UUID de `request.jwt.claims` que FastAPI fija después de validar el JWT. Exige `pilates.server_request=1`, devuelve `NULL` ante claims ausentes o malformados y no concede `EXECUTE` a `PUBLIC`, `anon`, `authenticated` ni `pilates_app`. Las policies, el marcador y la separación de roles se conservan.
+- El harness ahora deja a `pilates_migrator` sin `USAGE` en `auth`. Las pruebas cubren el contexto inválido, el rechazo de llamada directa al helper y el rechazo de un RPC administrativo con claims pero sin marcador, además de RLS y privilegios.
+- Runbooks y especificación técnica ya indican que no se deben conceder privilegios sobre `auth` ni cambiar la propiedad de esquemas Supabase.
+- **Validación:** `npm.cmd run check:quick` pasó las 10 comprobaciones: Vitest 115/115 (87,39 % de líneas) y pytest 126 pasadas (84,40 % de cobertura backend). Se omitieron 14 pruebas PostgreSQL porque no está configurada `PILATES_TEST_POSTGRES_URL`; por eso falta la ejecución del harness contra PostgreSQL efímero. Ruff focal, compilación del parámetro SQLAlchemy y `git diff --check` pasaron. El reviewer completó una revisión focal sin hallazgos pendientes. No se conectó ni modificó Supabase y no se hizo commit.
+
 ## Arranque local de producción — 2026-12-08
 
 - Se añadió `npm start`: desde la raíz, `npm.cmd start` en Windows PowerShell (`npm start` en macOS/Linux) compila `frontend/` y ejecuta `backend.app.main:app` en `http://127.0.0.1:8000`. FastAPI sirve la SPA compilada y la API.
@@ -26,13 +34,11 @@
 - **Regresiones:** los tests prueban tanto `UTC` como `Europe/Madrid`, con el caso 09:30–10:30, el límite de medianoche 23:30–01:00 (+1 día), offsets explícitos, el salto y la hora repetida de DST. Se reprodujeron antes del arreglo los cuatro fallos reportados al ejecutar las dos suites originales con `TZ=UTC`.
 - **Validación:** las cuatro suites focales pasaron (23 tests; ejecución focal sin cobertura porque el umbral de cobertura es global). `npm.cmd run check:quick` pasó sus 10 comprobaciones: Vitest 95/95 con 89,08 % de líneas; pytest 90 pasadas/7 omitidas porque no está configurado PostgreSQL. La corrección previa de permisos PostgreSQL permanece en el árbol. No se modificó Supabase ni se crearon commits.
 
-## Corrección de permisos Auth en migraciones PostgreSQL — 2026-12-08
+## Diagnóstico inicial de permisos Auth en migraciones PostgreSQL — 2026-12-08 (superado)
 
-- **Causa raíz:** el harness revocaba el acceso a `auth` de `PUBLIC` y concedía `USAGE`/`EXECUTE` solo a `authenticated`. La migración se ejecuta como `pilates_migrator`, que crea y posee las funciones `SECURITY DEFINER` de `0005_multi_user.py`; esas funciones llaman a `auth.uid()`, así que su propietario necesita `USAGE ON SCHEMA auth` y `EXECUTE ON FUNCTION auth.uid()` al crear y ejecutar las funciones.
-- **Corrección:** el harness concede únicamente esos dos permisos a `pilates_migrator`. La integración comprueba ambos grants, que el migrador no tenga `CREATE` en `auth`, que `pilates_app` carezca de los permisos y que `app_is_admin()` pertenezca al migrador. RLS, `pilates.server_request`, la membresía de aplicación y la separación de credenciales no cambian.
-- **Producción:** el defecto está confirmado en el aprovisionamiento del harness. Los runbooks no documentaban esta precondición, por lo que `supabase-restore.md` ahora la explica y muestra cómo verificarla. No se comprobó la configuración real del proyecto Supabase y no se lo modificó. `supabase-bootstrap-admin.md` separa la verificación de Auth de la inserción SQL para no dar `SELECT auth.users` al migrador.
-- **Revisión independiente:** el revisor comprobó el diff y no encontró hallazgos de seguridad; validó el alcance mínimo de los grants y la conservación de la separación entre `pilates_app` y el migrador. Tiempo acumulado aproximado: 1 min 25 s.
-- **Validación:** `npm.cmd run check:quick` pasó las 10 comprobaciones; Vitest 85/85, pytest 90 pasadas y 7 omitidas por falta del endpoint PostgreSQL, cobertura backend 83,94 %. `npm.cmd run test:postgres` no pudo iniciar: no está definida `PILATES_TEST_POSTGRES_URL`; por tanto, el cambio aún necesita ejecución contra PostgreSQL efímero/CI. No se modificó Supabase ni se crearon commits.
+- La hipótesis inicial fue conceder `USAGE` sobre `auth` y `EXECUTE` sobre `auth.uid()` a `pilates_migrator`. La inspección del entorno Supabase administrado confirmó que `postgres` no tiene grant option sobre el esquema, así que esa solución no está disponible y no debe intentarse.
+- Esta recomendación quedó reemplazada por `0007_verified_request_identity`, descrita al inicio de este archivo. El helper usa claims verificados por FastAPI y el marcador transaccional, y el migrador permanece sin acceso al esquema Auth.
+- Las pruebas y revisiones anteriores de esta hipótesis no validan la solución actual. La validación vigente aparece en la sección superior; no se modificó el proyecto live ni se crearon commits.
 
 ## Reanudación coordinada multi-user — 2026-12-07
 

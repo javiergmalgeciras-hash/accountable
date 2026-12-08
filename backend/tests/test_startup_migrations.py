@@ -76,7 +76,7 @@ def test_migrations_upgrade_a_fresh_postgres_database_to_head(
                 connection.execute(
                     text("SELECT version_num FROM public.alembic_version")
                 ).scalar_one()
-                == "0005_multi_user"
+                == "0007_verified_request_identity"
             )
     finally:
         engine.dispose()
@@ -128,7 +128,7 @@ def test_simultaneous_startups_serialize_migrations_with_advisory_lock(
                 connection.execute(
                     text("SELECT version_num FROM public.alembic_version")
                 ).scalar_one()
-                == "0005_multi_user"
+                == "0007_verified_request_identity"
             )
     finally:
         engine.dispose()

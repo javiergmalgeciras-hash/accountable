@@ -135,13 +135,9 @@ def reset_postgres_database(admin_url: str, app_url: str, migration_url: str) ->
             )
             connection.exec_driver_sql("REVOKE ALL ON SCHEMA auth FROM PUBLIC")
             connection.exec_driver_sql("GRANT USAGE ON SCHEMA auth TO authenticated")
-            connection.exec_driver_sql("GRANT USAGE ON SCHEMA auth TO pilates_migrator")
             connection.exec_driver_sql("REVOKE ALL ON FUNCTION auth.uid() FROM PUBLIC")
             connection.exec_driver_sql(
                 "GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated"
-            )
-            connection.exec_driver_sql(
-                "GRANT EXECUTE ON FUNCTION auth.uid() TO pilates_migrator"
             )
     finally:
         engine.dispose()
