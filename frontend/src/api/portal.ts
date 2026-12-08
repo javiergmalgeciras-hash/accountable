@@ -15,7 +15,14 @@ export type StudentPortalData = {
   student: { id: number; name: string };
   period: { start: string; end: string };
   sessions: StudentPortalSession[];
-  absences: { id: number; sessionId: number; registeredAt: string }[];
+  absences: {
+    id: number;
+    sessionId: number;
+    registeredAt: string;
+    sessionStartsAt: string;
+    groupName: string;
+    deadline: string;
+  }[];
   recoveries: {
     id: number;
     absenceId: number;

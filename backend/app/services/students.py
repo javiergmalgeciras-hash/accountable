@@ -1,4 +1,4 @@
-from sqlalchemy import delete, insert, select, update
+from sqlalchemy import delete, insert, select, text, update
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
 
@@ -13,6 +13,7 @@ from backend.app.services.common import (
 from backend.app.services.sessions import occupancy_for_connection
 from backend.app.tables import (
     absences,
+    application_accounts,
     group_students,
     groups,
     session_students,
@@ -122,6 +123,7 @@ def list_students(engine, search: str = "") -> list[dict]:
     term = normalize_name(search)
     phone_term = "".join(character for character in search if character.isdigit())
     with engine.connect() as conn:
+        account_status = _student_account_status(conn)
         rows = (
             conn.execute(
                 select(students)
@@ -155,9 +157,31 @@ def list_students(engine, search: str = "") -> list[dict]:
                     "phone": row.phone,
                     "active": row.active,
                     "groupIds": assigned,
+                    "hasAccount": account_status.get(row.id, False),
                 }
             )
         return result
+
+
+def _student_account_status(conn: Connection) -> dict[int, bool]:
+    if conn.dialect.name == "postgresql":
+        rows = conn.execute(
+            text(
+                "SELECT student_id, has_account "
+                "FROM public.app_student_account_status()"
+            )
+        ).mappings()
+        return {row["student_id"]: row["has_account"] for row in rows}
+    return {
+        row.student_id: bool(row.auth_user_id and row.active)
+        for row in conn.execute(
+            select(
+                application_accounts.c.student_id,
+                application_accounts.c.auth_user_id,
+                application_accounts.c.active,
+            ).where(application_accounts.c.student_id.is_not(None))
+        )
+    }
 
 
 def create_student(engine, payload: dict) -> dict:
@@ -200,12 +224,14 @@ def get_student(engine, student_id: int) -> dict:
             .scalars()
             .all()
         )
+        has_account = _student_account_status(conn).get(student_id, False)
         return {
             "id": row.id,
             "name": row.name,
             "phone": row.phone,
             "active": row.active,
             "groupIds": group_ids,
+            "hasAccount": has_account,
         }
 
 

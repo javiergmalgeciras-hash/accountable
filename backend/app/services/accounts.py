@@ -28,23 +28,11 @@ def public_auth_config() -> dict[str, str]:
 
 def authenticate_token(token: str) -> dict:
     if os.environ.get("PILATES_E2E_AUTH") == "1":
-        test_accounts = {
-            "e2e-admin-token": (
-                "00000000-0000-4000-8000-000000000101",
-                "admin@example.test",
-            ),
-            "e2e-student-token": (
-                "00000000-0000-4000-8000-000000000102",
-                "student@example.test",
-            ),
-            "e2e-pending-token": (
-                "00000000-0000-4000-8000-000000000103",
-                "pending@example.test",
-            ),
-        }
-        user = test_accounts.get(token)
+        from backend.app.routers.e2e_auth import authenticate_test_token
+
+        user = authenticate_test_token(token)
         if user:
-            return {"auth_user_id": user[0], "email": user[1]}
+            return user
         raise DomainError("La sesión no es válida.", 401)
     base_url, publishable_key, _ = _supabase_settings()
     try:
@@ -109,6 +97,10 @@ def load_actor(engine, auth_user_id: str) -> Actor | None:
 
 
 def create_auth_user(email: str, initial_password: str) -> dict:
+    if os.environ.get("PILATES_E2E_AUTH") == "1":
+        from backend.app.routers.e2e_auth import create_test_auth_user
+
+        return create_test_auth_user(email, initial_password)
     base_url, _publishable_key, secret_key = _supabase_settings()
     if not secret_key:
         raise DomainError("La administración de cuentas no está configurada.", 503)
@@ -139,7 +131,9 @@ def create_auth_user(email: str, initial_password: str) -> dict:
 
 def update_auth_password(auth_user_id: str, new_password: str) -> None:
     if os.environ.get("PILATES_E2E_AUTH") == "1":
-        del auth_user_id, new_password
+        from backend.app.routers.e2e_auth import update_test_auth_password
+
+        update_test_auth_password(auth_user_id, new_password)
         return
     base_url, _publishable_key, secret_key = _supabase_settings()
     if not secret_key:
@@ -158,6 +152,11 @@ def update_auth_password(auth_user_id: str, new_password: str) -> None:
 
 
 def delete_auth_user(auth_user_id: str) -> None:
+    if os.environ.get("PILATES_E2E_AUTH") == "1":
+        from backend.app.routers.e2e_auth import delete_test_auth_user
+
+        delete_test_auth_user(auth_user_id)
+        return
     base_url, _publishable_key, secret_key = _supabase_settings()
     if not secret_key:
         return

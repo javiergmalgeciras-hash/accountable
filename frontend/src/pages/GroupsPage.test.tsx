@@ -20,6 +20,7 @@ const student: Student = {
   phone: '+34612345678',
   active: true,
   groupIds: [],
+  hasAccount: false,
 };
 
 const existingGroup: Group = {
@@ -34,6 +35,7 @@ const existingGroup: Group = {
     { weekday: 2, startTime: '11:00', durationMinutes: 75 },
   ],
   recurrence: 'Semanal',
+  endDate: '2027-01-31',
   classType: 'group',
   capacity: 8,
   studentIds: [],
@@ -125,6 +127,53 @@ describe('creación y edición de horarios de grupo', () => {
     );
   });
 
+  it('crea una clase puntual en la fecha elegida con un solo horario', async () => {
+    render(<GroupsPage />);
+
+    setField('Nombre del grupo', 'Taller puntual');
+    setField('Programación', 'Puntual');
+    setField('Fecha de la clase', '2026-12-17');
+    setField('Hora de inicio', '17:30');
+    setField('Duración (min)', '55');
+    submitForm();
+
+    await waitFor(() => expect(apiMock.createGroup).toHaveBeenCalledTimes(1));
+    expect(apiMock.createGroup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recurrence: 'Puntual',
+        endDate: null,
+        oneOffDate: '2026-12-17',
+        weeklySchedule: [
+          expect.objectContaining({
+            startTime: '17:30',
+            durationMinutes: 55,
+          }),
+        ],
+      }),
+    );
+  });
+
+  it('guarda la fecha final inclusiva del horario semanal', async () => {
+    render(<GroupsPage />);
+
+    setField('Nombre del grupo', 'Grupo con fecha final');
+    fireEvent.click(screen.getByRole('button', { name: 'Todos los días' }));
+    for (let weekday = 0; weekday < 7; weekday += 1) {
+      setDuration(weekday, '50');
+    }
+    setField('Fecha final (inclusive) · Opcional', '2027-02-04');
+    submitForm();
+
+    await waitFor(() => expect(apiMock.createGroup).toHaveBeenCalledTimes(1));
+    expect(apiMock.createGroup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recurrence: 'Semanal',
+        endDate: '2027-02-04',
+        oneOffDate: null,
+      }),
+    );
+  });
+
   it('exige al menos un día y una duración para cada día nuevo', async () => {
     const user = userEvent.setup();
     const { container } = render(<GroupsPage />);
@@ -161,6 +210,7 @@ describe('creación y edición de horarios de grupo', () => {
       await screen.findByRole('button', { name: 'Editar grupo' }),
     );
 
+    expect(screen.getByLabelText(/Fecha final/)).toHaveValue('2027-01-31');
     setField('Hora de inicio · Miércoles', '11:30');
     setDuration(2, '90');
     expect(screen.getByText('11:30–13:00')).toBeInTheDocument();
@@ -170,6 +220,8 @@ describe('creación y edición de horarios de grupo', () => {
     expect(apiMock.updateGroup).toHaveBeenCalledWith(
       23,
       expect.objectContaining({
+        endDate: '2027-01-31',
+        oneOffDate: null,
         weeklySchedule: [
           { weekday: 0, startTime: '09:00', durationMinutes: 60 },
           { weekday: 2, startTime: '11:30', durationMinutes: 90 },

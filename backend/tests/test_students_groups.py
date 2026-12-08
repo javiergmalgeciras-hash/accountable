@@ -23,6 +23,7 @@ from backend.app.services.students import (
 )
 from backend.app.tables import (
     absences,
+    application_accounts,
     group_students,
     recoveries,
     session_students,
@@ -85,6 +86,35 @@ def test_student_crud_normalizes_required_phone_and_keeps_stable_group_reference
         )
     assert deactivate_student(engine, first["id"])["active"] is False
     assert get_student(engine, first["id"])["active"] is False
+
+
+def test_student_projection_reports_linked_account_without_exposing_auth_id(
+    client, engine, fixed_clock
+):
+    unlinked = create_student(engine, {"name": "Sin acceso", "groupIds": []})
+    linked = create_student(engine, {"name": "Con acceso", "groupIds": []})
+    with engine.begin() as connection:
+        connection.execute(
+            insert(application_accounts).values(
+                id="00000000-0000-4000-8000-000000000091",
+                auth_user_id="00000000-0000-4000-8000-000000000092",
+                student_id=linked["id"],
+                email="linked@example.test",
+                role="student",
+                active=True,
+                must_change_password=True,
+                created_at=fixed_clock,
+            )
+        )
+
+    response = client.get("/api/students")
+
+    assert response.status_code == 200
+    records = {row["id"]: row for row in response.json()}
+    assert records[unlinked["id"]]["hasAccount"] is False
+    assert records[linked["id"]]["hasAccount"] is True
+    assert "authUserId" not in response.text
+    assert "linked@example.test" not in response.text
 
 
 def test_student_names_may_repeat_and_phone_is_required_and_unique(engine):

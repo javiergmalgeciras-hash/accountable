@@ -12,6 +12,7 @@ import { UserMenu, type ThemePreference } from './components/UserMenu';
 import { StudentPortalPage } from './pages/StudentPortalPage';
 import { SignInPage } from './pages/SignInPage';
 import { InitialPasswordPage } from './pages/InitialPasswordPage';
+import { AdminCorrectionsPage } from './pages/AdminCorrectionsPage';
 
 type Page =
   | 'agenda'
@@ -20,6 +21,7 @@ type Page =
   | 'absences'
   | 'calendar'
   | 'settings'
+  | 'corrections'
   | 'exports';
 const THEME_STORAGE_KEY = 'belen-pilates-theme';
 
@@ -47,20 +49,13 @@ const navigation: { id: Page; label: string; symbol: string }[] = [
   { id: 'settings', label: 'Ajustes', symbol: '⚙' },
 ];
 
-function AppContent() {
-  const auth = useAuth();
-  const [page, setPage] = useState<Page>('agenda');
+function useThemePreference() {
   const [theme, setTheme] = useState<ThemePreference>(readThemePreference);
   const [systemDark, setSystemDark] = useState(() =>
     typeof window.matchMedia === 'function'
       ? window.matchMedia('(prefers-color-scheme: dark)').matches
       : false,
   );
-  const [selectedDate, setSelectedDate] = useState(() => new Date());
-  const [agendaView, setAgendaView] = useState<'day' | 'week'>('day');
-  const [search, setSearch] = useState('');
-  const [searchReset, setSearchReset] = useState(0);
-
   const appliedTheme =
     theme === 'system' ? (systemDark ? 'dark' : 'light') : theme;
 
@@ -84,48 +79,58 @@ function AppContent() {
     }
   }, [theme]);
 
+  return { theme, setTheme };
+}
+
+function StudentWorkspace({
+  email,
+  onSignOut,
+}: {
+  email: string;
+  onSignOut: () => void;
+}) {
+  const { theme, setTheme } = useThemePreference();
+
+  return (
+    <div className="student-app-shell">
+      <header className="student-topbar">
+        <a className="brand" href="/">
+          <img src="/assets/brand/logo.webp" alt="" />
+          <span>
+            <strong>Belén Pilates</strong>
+            <small>Tu espacio</small>
+          </span>
+        </a>
+        <UserMenu
+          name={email}
+          userRole="Alumno"
+          theme={theme}
+          onThemeChange={setTheme}
+          onSignOut={onSignOut}
+        />
+      </header>
+      <StudentPortalPage />
+    </div>
+  );
+}
+
+function AdminWorkspace({
+  email,
+  onSignOut,
+}: {
+  email: string;
+  onSignOut: () => void;
+}) {
+  const [page, setPage] = useState<Page>('agenda');
+  const { theme, setTheme } = useThemePreference();
+  const [selectedDate, setSelectedDate] = useState(() => new Date());
+  const [agendaView, setAgendaView] = useState<'day' | 'week'>('day');
+  const [search, setSearch] = useState('');
+  const [searchReset, setSearchReset] = useState(0);
+
   function clearSearch() {
     setSearch('');
     setSearchReset((value) => value + 1);
-  }
-
-  if (auth.status === 'loading') {
-    return (
-      <main className="auth-page">
-        <p role="status">Comprobando la sesión…</p>
-      </main>
-    );
-  }
-  if (auth.status === 'signedOut' || !auth.actor) {
-    return <SignInPage onSignIn={auth.signIn} />;
-  }
-  if (auth.actor.mustChangePassword) {
-    return (
-      <InitialPasswordPage onChangePassword={auth.changeInitialPassword} />
-    );
-  }
-  if (auth.actor.role === 'student') {
-    return (
-      <div className="student-app-shell">
-        <header className="student-topbar">
-          <a className="brand" href="/">
-            <img src="/assets/brand/logo.webp" alt="" />
-            <span>
-              <strong>Belén Pilates</strong>
-              <small>Tu espacio</small>
-            </span>
-          </a>
-          <UserMenu
-            name={auth.actor.email}
-            userRole="Alumno"
-            theme={theme}
-            onThemeChange={setTheme}
-            onSignOut={auth.signOut}
-          />
-        </header>
-        <StudentPortalPage />
-      </div>
-    );
   }
 
   return (
@@ -184,11 +189,11 @@ function AppContent() {
             }}
           />
           <UserMenu
-            name={auth.actor.email}
+            name={email}
             userRole="Administradora"
             theme={theme}
             onThemeChange={setTheme}
-            onSignOut={auth.signOut}
+            onSignOut={onSignOut}
           />
         </header>
         {page === 'agenda' && (
@@ -204,7 +209,12 @@ function AppContent() {
         {page === 'groups' && <GroupsPage />}
         {page === 'absences' && <AbsencesPage />}
         {page === 'calendar' && <CalendarPage />}
-        {page === 'settings' && <StudioSettingsPage />}
+        {page === 'settings' && (
+          <StudioSettingsPage
+            onOpenCorrections={() => setPage('corrections')}
+          />
+        )}
+        {page === 'corrections' && <AdminCorrectionsPage />}
         {page === 'exports' && <ExportPanel />}
       </main>
       <nav className="mobile-nav" aria-label="Navegación móvil">
@@ -234,6 +244,31 @@ function AppContent() {
       </nav>
     </div>
   );
+}
+
+function AppContent() {
+  const auth = useAuth();
+  if (auth.status === 'loading') {
+    return (
+      <main className="auth-page">
+        <p role="status">Comprobando la sesión…</p>
+      </main>
+    );
+  }
+  if (auth.status !== 'authenticated' || !auth.actor) {
+    return <SignInPage onSignIn={auth.signIn} />;
+  }
+  if (auth.actor.mustChangePassword) {
+    return (
+      <InitialPasswordPage onChangePassword={auth.changeInitialPassword} />
+    );
+  }
+  if (auth.actor.role === 'student') {
+    return (
+      <StudentWorkspace email={auth.actor.email} onSignOut={auth.signOut} />
+    );
+  }
+  return <AdminWorkspace email={auth.actor.email} onSignOut={auth.signOut} />;
 }
 
 export default function App() {

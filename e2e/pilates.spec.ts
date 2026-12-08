@@ -23,7 +23,10 @@ function addDays(date: Date, days: number): Date {
 }
 
 function luminance(color: string): number {
-  const channels = color.match(/[\d.]+/g)?.slice(0, 3).map(Number);
+  const channels = color
+    .match(/[\d.]+/g)
+    ?.slice(0, 3)
+    .map(Number);
   if (!channels || channels.length !== 3) {
     throw new Error(`No se pudo interpretar el color CSS: ${color}`);
   }
@@ -52,16 +55,18 @@ async function expectTextContrast(locator: Locator): Promise<void> {
     return { foreground: styles.color, background: styles.backgroundColor };
   });
 
-  expect(contrastRatio(ratio.foreground, ratio.background)).toBeGreaterThanOrEqual(
-    4.5,
-  );
+  expect(
+    contrastRatio(ratio.foreground, ratio.background),
+  ).toBeGreaterThanOrEqual(4.5);
 }
 
 test('modo oscuro se alterna, persiste tras recargar y captura Agenda en ambos modos', async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
-  await page.evaluate(() => localStorage.setItem('belen-pilates-theme', 'light'));
+  await page.evaluate(() =>
+    localStorage.setItem('belen-pilates-theme', 'light'),
+  );
   await page.goto('/');
 
   const root = page.locator('html');
@@ -120,13 +125,14 @@ test('modo oscuro se alterna, persiste tras recargar y captura Agenda en ambos m
     return {
       outlineStyle: getComputedStyle(focused).outlineStyle,
       outlineColor: getComputedStyle(focused).outlineColor,
-      surfaceColor: getComputedStyle(document.querySelector('.sidebar')!).backgroundColor,
+      surfaceColor: getComputedStyle(document.querySelector('.sidebar')!)
+        .backgroundColor,
     };
   });
   expect(focusColors.outlineStyle).toBe('solid');
-  expect(contrastRatio(focusColors.outlineColor, focusColors.surfaceColor)).toBeGreaterThanOrEqual(
-    3,
-  );
+  expect(
+    contrastRatio(focusColors.outlineColor, focusColors.surfaceColor),
+  ).toBeGreaterThanOrEqual(3);
 
   const primaryButton = page.getByRole('button', { name: 'Crear alumno' });
   await expectTextContrast(primaryButton);
@@ -134,8 +140,8 @@ test('modo oscuro se alterna, persiste tras recargar y captura Agenda en ambos m
   await expectTextContrast(primaryButton);
   await expect
     .poll(() =>
-      primaryButton.evaluate((button) =>
-        getComputedStyle(button).backgroundColor,
+      primaryButton.evaluate(
+        (button) => getComputedStyle(button).backgroundColor,
       ),
     )
     .toBe('rgb(41, 81, 120)');
@@ -159,8 +165,8 @@ test('modo oscuro se alterna, persiste tras recargar y captura Agenda en ambos m
   await expectTextContrast(primaryButton);
   await expect
     .poll(() =>
-      primaryButton.evaluate((button) =>
-        getComputedStyle(button).backgroundColor,
+      primaryButton.evaluate(
+        (button) => getComputedStyle(button).backgroundColor,
       ),
     )
     .toBe('rgb(41, 81, 120)');
@@ -205,7 +211,9 @@ test('alumnos con teléfono obligatorio se buscan, se editan y rechazan teléfon
   await page.getByRole('button', { name: 'Crear alumno' }).click();
   await expect(page.getByText(original)).toBeVisible();
   await expect(page.getByText('+34611112222')).toBeVisible();
-  await page.getByRole('textbox', { name: 'Buscar alumno o grupo' }).fill('Cobalto');
+  await page
+    .getByRole('textbox', { name: 'Buscar alumno o grupo' })
+    .fill('Cobalto');
   const row = page.locator('.student-item').filter({ hasText: original });
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: 'Editar' }).click();
@@ -214,7 +222,9 @@ test('alumnos con teléfono obligatorio se buscan, se editan y rechazan teléfon
   const updatedRow = page.locator('.student-item').filter({ hasText: edited });
   await expect(updatedRow).toBeVisible();
   await expect(updatedRow.getByText('Reformer mañana')).toBeVisible();
-  await page.getByLabel('Nombre', { exact: true }).fill('Otra alumna sintética');
+  await page
+    .getByLabel('Nombre', { exact: true })
+    .fill('Otra alumna sintética');
   await page.getByLabel('Teléfono', { exact: true }).fill('+34611112222');
   await page.getByRole('button', { name: 'Crear alumno' }).click();
   await expect(page.getByRole('alert')).toContainText('Ya existe un alumno');
@@ -326,14 +336,18 @@ test('ausencia válida libera plaza y una solicitud con menos de 24 horas no cam
   const origin = sessions.find(
     (session) =>
       session.group.name === 'Reformer mañana' &&
-      session.startsAt.endsWith('T08:30:00'),
+      session.startsAt.includes('T08:30:00'),
   )!;
-  const freeStudent = origin.students.find((student) => !student.absent)!;
+  const freeStudent = origin.students.find(
+    (student) => !student.absent && student.name !== 'Alumna de prueba 01',
+  )!;
+  expect(freeStudent).toBeTruthy();
   const previousOccupancy = origin.occupancy;
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Día siguiente' }).click();
-  await page.getByRole('button', { name: 'Día siguiente' }).click();
+  for (let day = 0; day < 2; day += 1) {
+    await page.getByRole('button', { name: 'Día siguiente' }).click();
+  }
   const row = page
     .locator('.session-card')
     .filter({ hasText: 'Reformer mañana' });
@@ -419,7 +433,8 @@ test('recuperación incluye el séptimo día, confirma plaza y no muestra cancel
   const absence = page
     .locator('.absence-card')
     .filter({ hasText: 'Alumna de prueba 01' })
-    .filter({ hasText: 'Reformer mañana' });
+    .filter({ hasText: 'Reformer mañana' })
+    .filter({ hasText: 'jueves, 19 de noviembre · 08:30' });
   await absence.getByRole('button', { name: 'Buscar recuperación' }).click();
   await expect(
     absence.getByRole('heading', { name: 'Sesiones compatibles' }),
@@ -466,7 +481,7 @@ test('calendario marca día no lectivo y habilita una sesión sin suspender recu
     'día quedó marcado como no lectivo',
   );
   await page
-    .getByLabel('Grupo')
+    .getByLabel('Grupo', { exact: true })
     .selectOption({ label: 'Reformer mañana · Inicial · Reformer' });
   await page.getByLabel('Fecha y hora').fill(`${day}T12:00`);
   await page.getByRole('button', { name: 'Habilitar sesión' }).click();
@@ -502,4 +517,107 @@ test('navegación móvil mantiene cinco accesos táctiles y el foco visible', as
     content: document.documentElement.scrollWidth,
   }));
   expect(widths.content).toBeLessThanOrEqual(widths.viewport);
+});
+
+test('grupos permiten crear una clase puntual y respetan la fecha final inclusive', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Grupos y horarios' }).click();
+  const punctualName = `Clase puntual e2e ${Date.now()}`;
+  const punctualDay = dayKey(addDays(testToday(), 3));
+  await page.getByLabel('Nombre del grupo').fill(punctualName);
+  await page.getByLabel('Programación').selectOption('Puntual');
+  await page.getByLabel('Fecha de la clase').fill(punctualDay);
+  await page.getByLabel('Hora de inicio').fill('15:00');
+  await page.getByLabel('Duración (min)').fill('60');
+  await page.getByLabel('Aforo').fill('4');
+  await page.getByRole('button', { name: 'Crear grupo' }).click();
+  const punctualCard = page
+    .locator('.group-card')
+    .filter({ hasText: punctualName });
+  await expect(page.getByRole('status')).toContainText(
+    'Se creó la clase puntual.',
+  );
+  await expect(punctualCard).toContainText('Clase puntual');
+
+  const headers = await bearerHeaders(page);
+  const punctualList = await page.request.get(
+    `/api/groups?q=${encodeURIComponent(punctualName)}`,
+    { headers },
+  );
+  const punctualGroups = (await punctualList.json()) as { id: number }[];
+  expect(punctualGroups).toHaveLength(1);
+  const punctualSessions = await page.request.get(
+    `/api/sessions?start=${punctualDay}&end=${punctualDay}&group_id=${punctualGroups[0].id}`,
+    { headers },
+  );
+  expect(await punctualSessions.json()).toHaveLength(1);
+
+  const recurringName = `Grupo con fin e2e ${Date.now()}`;
+  const lastDay = dayKey(addDays(testToday(), 14));
+  await page.getByLabel('Nombre del grupo').fill(recurringName);
+  await page.getByLabel(/Fecha final/).fill(lastDay);
+  await page.getByLabel('Duración (min)').fill('60');
+  await page.getByLabel('Aforo').fill('4');
+  await page.getByRole('button', { name: 'Crear grupo' }).click();
+  const recurringCard = page
+    .locator('.group-card')
+    .filter({ hasText: recurringName });
+  await expect(page.getByRole('status')).toContainText(
+    'Se creó el grupo y sus sesiones recurrentes.',
+  );
+  await expect(recurringCard).toContainText('incluido');
+
+  const recurringList = await page.request.get(
+    `/api/groups?q=${encodeURIComponent(recurringName)}`,
+    { headers },
+  );
+  const recurringGroups = (await recurringList.json()) as { id: number }[];
+  expect(recurringGroups).toHaveLength(1);
+  const sessionsResponse = await page.request.get(
+    `/api/sessions?start=${dayKey(testToday())}&end=${dayKey(addDays(new Date(lastDay), 7))}&group_id=${recurringGroups[0].id}`,
+    { headers },
+  );
+  const sessions = (await sessionsResponse.json()) as { startsAt: string }[];
+  expect(sessions.map((session) => session.startsAt.slice(0, 10))).toEqual([
+    dayKey(addDays(testToday(), 7)),
+    lastDay,
+  ]);
+});
+
+test('Agenda permite registrar una ausencia rápida en una clase elegible del alumno', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Ausencia rápida' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Ausencia rápida' });
+  await dialog.getByLabel('Alumno').fill('Alumna de prueba 02');
+  await dialog.getByRole('button', { name: 'Buscar alumno' }).click();
+  await dialog
+    .getByRole('list', { name: 'Resultados de alumnos' })
+    .getByRole('button', { name: /Alumna de prueba 02/ })
+    .click();
+  await expect(
+    dialog.getByRole('heading', { name: 'Clases de Alumna de prueba 02' }),
+  ).toBeVisible();
+
+  const nextWeekDay = dayKey(addDays(testToday(), 7));
+  const sessionDay = new Intl.DateTimeFormat('es-ES', {
+    timeZone: 'Europe/Madrid',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(new Date(`${nextWeekDay}T12:00:00+01:00`));
+  const eligibleSession = dialog
+    .locator('.quick-absence-session')
+    .filter({ hasText: 'Reformer mañana' })
+    .filter({ hasText: sessionDay });
+  await expect(eligibleSession).toBeVisible();
+  await eligibleSession.click();
+  await dialog.getByRole('button', { name: 'Confirmar ausencia' }).click();
+  await expect(page.getByRole('status')).toContainText(
+    'Ausencia registrada para Alumna de prueba 02.',
+  );
+  await expect(dialog).toHaveCount(0);
 });

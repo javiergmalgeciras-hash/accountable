@@ -136,4 +136,4 @@ def test_preflight_accepts_existing_valid_unique_phone_values(tmp_path):
         ).scalar_one()
     engine.dispose()
     assert phones == ["+34612345678", "+34911234567"]
-    assert version == "0005_multi_user"
+    assert version == "0006_student_account_status"

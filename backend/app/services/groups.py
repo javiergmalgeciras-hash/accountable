@@ -159,6 +159,8 @@ def _validate(
     one_off_date = _parse_optional_date(payload.get("oneOffDate"), "de la clase")
     if recurrence == "Puntual" and one_off_date is None:
         raise DomainError("Indica la fecha de la clase puntual.")
+    if recurrence == "Puntual" and end_date is not None:
+        raise DomainError("La fecha final solo corresponde a un grupo semanal.")
     if recurrence == "Puntual" and len(schedule) != 1:
         raise DomainError("Una clase puntual debe tener un único horario.")
     if recurrence == "Semanal" and one_off_date is not None:

@@ -62,6 +62,7 @@ const result = spawnSync(
     'backend/tests/test_postgres_support.py',
     'backend/tests/test_postgres_integration.py',
     'backend/tests/test_startup_migrations.py',
+    'backend/tests/test_student_account_status_postgres.py',
   ],
   { cwd: repoRoot, env, stdio: 'inherit' },
 );

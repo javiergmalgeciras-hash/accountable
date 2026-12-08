@@ -1,9 +1,11 @@
 import json
+from datetime import date
 
 from sqlalchemy import insert, select
 
-from backend.app.services import accounts
+from backend.app.services import accounts, bookings
 from backend.app.services.groups import create_group
+from backend.app.services.sessions import list_sessions
 from backend.app.services.students import create_student
 from backend.app.tables import application_accounts, audit_events, group_students
 
@@ -41,6 +43,88 @@ def test_admin_search_matches_students_and_groups_partially(client, engine):
 def test_student_cannot_use_administrator_search(student_client):
     response = student_client.get("/api/admin/search", params={"q": "Ada"})
     assert response.status_code == 403
+
+
+def test_student_cannot_read_administrative_correction_records(student_client):
+    response = student_client.get("/api/admin/correction-records")
+    assert response.status_code == 403
+
+
+def test_correction_records_link_unbooked_absences_and_future_recoveries(
+    client, engine
+):
+    student = create_student(
+        engine, {"name": "Alumna corregible", "phone": "612345678", "groupIds": []}
+    )
+    origin_group = create_group(
+        engine,
+        _group_payload(
+            name="Clase original",
+            recurrence="Puntual",
+            oneOffDate="2026-11-19",
+            startTime="09:00",
+            studentIds=[student["id"]],
+        ),
+    )
+    destination_group = create_group(
+        engine,
+        _group_payload(
+            name="Clase destino",
+            recurrence="Puntual",
+            oneOffDate="2026-11-20",
+            startTime="10:00",
+        ),
+    )
+    origin = list_sessions(
+        engine, date(2026, 11, 19), date(2026, 11, 19), origin_group["id"]
+    )[0]
+    destination = list_sessions(
+        engine,
+        date(2026, 11, 20),
+        date(2026, 11, 20),
+        destination_group["id"],
+    )[0]
+    absence = bookings.register_absence(engine, student["id"], origin["id"])
+
+    unbooked = client.get("/api/admin/correction-records")
+    assert unbooked.status_code == 200
+    assert unbooked.json()["absences"] == [
+        {
+            "id": absence["id"],
+            "studentId": student["id"],
+            "studentName": "Alumna corregible",
+            "sessionId": origin["id"],
+            "sessionStartsAt": origin["startsAt"],
+            "durationMinutes": origin["durationMinutes"],
+            "classType": "group",
+            "groupName": "Clase original",
+            "entitlementStatus": "available",
+            "deadline": "2026-11-26",
+        }
+    ]
+    assert unbooked.json()["recoveries"] == []
+
+    booking = bookings.book_recovery(engine, absence["id"], destination["id"])
+    booked = client.get("/api/admin/correction-records")
+    assert booked.status_code == 200
+    assert booked.json()["absences"] == []
+    assert booked.json()["recoveries"] == [
+        {
+            "id": booking["id"],
+            "absenceId": absence["id"],
+            "studentId": student["id"],
+            "studentName": "Alumna corregible",
+            "sessionId": destination["id"],
+            "sessionStartsAt": destination["startsAt"],
+            "durationMinutes": destination["durationMinutes"],
+            "classType": "group",
+            "groupName": "Clase destino",
+            "originStartsAt": origin["startsAt"],
+            "originDurationMinutes": origin["durationMinutes"],
+            "originClassType": "group",
+            "deadline": "2026-11-26",
+        }
+    ]
 
 
 def test_profile_correction_preserves_account_link_and_audits_changes(
@@ -95,7 +179,6 @@ def test_profile_correction_preserves_account_link_and_audits_changes(
     assert account["auth_user_id"] == auth_id
     assert audit["reason"] == "Corrección de contacto"
     assert json.loads(audit["before_json"]) == {
-        "accountId": account_id,
         "id": student["id"],
         "name": "Antes",
         "phone": "+34612345678",

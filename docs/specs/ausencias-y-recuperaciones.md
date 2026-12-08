@@ -31,7 +31,7 @@
 
 ### Ausencias
 
-El alumno selecciona una de sus clases y comunica la ausencia antes de que empiece. La administradora puede hacer lo mismo mediante la búsqueda rápida descrita en [Administración](administracion.md). El sistema compara el momento del registro con el inicio de la clase usando el preaviso vigente. Si la ausencia es elegible, la confirma, libera la plaza y genera un único derecho de recuperación con las condiciones de política vigentes. Si se comunica después del inicio o no cumple el preaviso, rechaza la ausencia sin liberar la plaza ni generar un derecho.
+El alumno selecciona una de sus clases y comunica la ausencia antes de que empiece. En su portal identifica cada ausencia por su clase de origen, fecha y hora, para distinguirla de otras ausencias y de sus recuperaciones. La administradora puede hacer lo mismo mediante la búsqueda rápida descrita en [Administración](administracion.md). El sistema compara el momento del registro con el inicio de la clase usando el preaviso vigente. Si la ausencia es elegible, la confirma, libera la plaza y genera un único derecho de recuperación con las condiciones de política vigentes. Si se comunica después del inicio o no cumple el preaviso, rechaza la ausencia sin liberar la plaza ni generar un derecho.
 
 ### Recuperaciones
 

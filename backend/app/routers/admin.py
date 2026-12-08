@@ -25,6 +25,11 @@ def global_search(
     return search.global_search(engine, q)
 
 
+@router.get("/correction-records")
+def get_correction_records(engine: EngineDependency, actor: Administrator) -> dict:
+    return administration.correction_records(engine, actor)
+
+
 @router.put("/students/{student_id}/profile")
 def correct_student_profile(
     student_id: int,

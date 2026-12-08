@@ -6,7 +6,7 @@ from sqlalchemy.engine import Engine
 
 from backend.app.auth import require_administrator
 from backend.app.database import get_engine
-from backend.app.services import sessions
+from backend.app.services import quick_absence, sessions
 from backend.app.services.common import now_local
 
 router = APIRouter(
@@ -26,6 +26,13 @@ def list_sessions(
 ) -> list[dict]:
     first = start or now_local().date()
     return sessions.list_sessions(engine, first, end or first, group_id)
+
+
+@router.get("/quick-absence")
+def list_quick_absence_sessions(
+    student_id: int, engine: EngineDependency
+) -> list[dict]:
+    return quick_absence.list_eligible_sessions(engine, student_id)
 
 
 @router.get("/{session_id}")

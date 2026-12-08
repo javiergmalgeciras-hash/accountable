@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api/client';
+import { bookingsApi } from '../api/bookings';
 import { formatDateTime } from '../domain/dates';
 import { formatSessionDateInterval } from '../domain/schedules';
 import type {
@@ -28,7 +29,7 @@ export function AbsencesPage() {
 
   useEffect(() => {
     let active = true;
-    void api
+    void bookingsApi
       .absences()
       .then((result) => {
         if (active) {
@@ -52,7 +53,7 @@ export function AbsencesPage() {
 
   async function load() {
     try {
-      setAbsences(await api.absences());
+      setAbsences(await bookingsApi.absences());
       setError('');
     } catch (cause) {
       setError(
@@ -107,7 +108,7 @@ export function AbsencesPage() {
     setQuickLoading(true);
     setError('');
     try {
-      await api.registerAbsence(quickStudent.id, quickSession.id);
+      await bookingsApi.registerAbsence(quickStudent.id, quickSession.id);
       setNotice(`Ausencia registrada para ${quickStudent.name}.`);
       setQuickStudent(null);
       setQuickSessions([]);
@@ -128,7 +129,7 @@ export function AbsencesPage() {
     setSearching(absence.id);
     setError('');
     try {
-      const recoveryOptions = await api.recoveryOptions(absence.id);
+      const recoveryOptions = await bookingsApi.recoveryOptions(absence.id);
       setOptions((current) => ({ ...current, [absence.id]: recoveryOptions }));
     } catch (cause) {
       setError(
@@ -144,7 +145,7 @@ export function AbsencesPage() {
   async function confirm() {
     if (!selected) return;
     try {
-      await api.bookRecovery(selected.absence.id, selected.option.id);
+      await bookingsApi.bookRecovery(selected.absence.id, selected.option.id);
       setNotice(
         `Recuperación confirmada para ${selected.absence.studentName}.`,
       );

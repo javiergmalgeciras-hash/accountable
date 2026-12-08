@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { portalApi, type StudentPortalData } from '../api/portal';
@@ -52,7 +52,14 @@ describe('portal del alumno', () => {
       ...portal,
       sessions: [{ ...classSession, absenceId: 31 }],
       absences: [
-        { id: 31, sessionId: 11, registeredAt: classSession.startsAt },
+        {
+          id: 31,
+          sessionId: 11,
+          registeredAt: classSession.startsAt,
+          sessionStartsAt: classSession.startsAt,
+          groupName: 'Pilates de mañana',
+          deadline: '2030-05-17',
+        },
       ],
     };
     vi.mocked(portalApi.get)
@@ -79,7 +86,14 @@ describe('portal del alumno', () => {
       ...portal,
       sessions: [{ ...classSession, absenceId: 31 }],
       absences: [
-        { id: 31, sessionId: 11, registeredAt: classSession.startsAt },
+        {
+          id: 31,
+          sessionId: 11,
+          registeredAt: classSession.startsAt,
+          sessionStartsAt: classSession.startsAt,
+          groupName: 'Pilates de mañana',
+          deadline: '2030-05-17',
+        },
       ],
     };
     const booked: StudentPortalData = {
@@ -132,7 +146,18 @@ describe('portal del alumno', () => {
       await screen.findByRole('button', { name: 'Buscar recuperación' }),
     );
     expect(await screen.findByText(/Pilates de tarde/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Reservar' }));
+    await user.click(screen.getByRole('button', { name: 'Elegir sesión' }));
+
+    const dialog = screen.getByRole('dialog', {
+      name: 'Confirmar recuperación',
+    });
+    expect(dialog).toHaveTextContent('Pilates de mañana');
+    expect(dialog).toHaveTextContent('Pilates de tarde');
+    expect(dialog).toHaveTextContent('17 de mayo de 2030');
+    expect(portalApi.bookRecovery).not.toHaveBeenCalled();
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Confirmar reserva' }),
+    );
 
     expect(portalApi.bookRecovery).toHaveBeenCalledWith(31, 12);
     expect(

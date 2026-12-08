@@ -71,6 +71,7 @@ def _detail(conn: Connection, session_id: int) -> dict:
                 sessions,
                 groups.c.name.label("group_name"),
                 groups.c.recurrence.label("group_recurrence"),
+                groups.c.one_off_date.label("group_one_off_date"),
             )
             .join(groups, groups.c.id == sessions.c.group_id)
             .where(sessions.c.id == session_id)
@@ -174,7 +175,12 @@ def _detail(conn: Connection, session_id: int) -> dict:
             }
             for item in recovery_rows
         ],
-        "labels": (["Clase puntual"] if row.group_recurrence == "Puntual" else [])
+        "labels": (
+            ["Clase puntual"]
+            if row.group_recurrence == "Puntual"
+            and row.group_one_off_date == start.date()
+            else []
+        )
         + ["Ausencia"] * len(absence_rows)
         + ["Recuperación"] * len(recovery_rows),
     }

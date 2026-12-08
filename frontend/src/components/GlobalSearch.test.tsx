@@ -15,6 +15,7 @@ const student: Student = {
   phone: '+34600111222',
   active: true,
   groupIds: [],
+  hasAccount: false,
 };
 const group: Group = {
   id: 12,

@@ -5,9 +5,9 @@ import { AgendaPage } from './AgendaPage';
 import { dateKey, formatDay } from '../domain/dates';
 import type { PilatesSession } from '../types';
 
-const apiMock = vi.hoisted(() => ({ sessions: vi.fn() }));
+const apiMock = vi.hoisted(() => ({ sessions: vi.fn(), request: vi.fn() }));
 
-vi.mock('../api/client', () => ({ api: apiMock }));
+vi.mock('../api/client', () => ({ api: apiMock, request: apiMock.request }));
 
 function makeSession(startsAt: string): PilatesSession {
   return {
@@ -76,6 +76,18 @@ describe('fecha seleccionada en la agenda', () => {
     );
     expect(changeDetails).toHaveTextContent(`${expectedChangeDate}, 09:00`);
     expect(dateKey(new Date(`${requestedDate}T12:00:00`))).toBe(requestedDate);
+  });
+
+  it('abre y cierra ausencia rápida desde el acceso de Agenda', async () => {
+    render(<AgendaHarness />);
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Ausencia rápida' }),
+    );
+
+    expect(screen.getByRole('dialog')).toHaveTextContent('Busca al alumno');
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it.each(['UTC', 'Europe/Madrid'])(

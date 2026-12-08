@@ -1,16 +1,32 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
+from datetime import UTC, datetime, timedelta
+from threading import Barrier
 from typing import TYPE_CHECKING
 
 import pytest
-from sqlalchemy import create_engine, insert, text
+from sqlalchemy import create_engine, func, insert, select, text, update
 from sqlalchemy.exc import DBAPIError
 
-from backend.app.database import make_engine
-from backend.app.db_context import authenticated_subject
-from backend.app.tables import application_accounts, metadata, students
+from backend.app.database import make_engine, upgrade_database
+from backend.app.db_context import Actor, authenticated_subject
+from backend.app.seed import seed_data
+from backend.app.services import administration, bookings, exports
+from backend.app.services.common import DomainError, now_local
+from backend.app.tables import (
+    application_accounts,
+    audit_events,
+    groups,
+    metadata,
+    recoveries,
+    recovery_entitlements,
+    session_students,
+    sessions,
+    students,
+)
 
 if TYPE_CHECKING:
     from backend.tests.postgres_support import PostgresHarness
@@ -127,6 +143,161 @@ def _rows_as_authenticated(connection, auth_user_id: str) -> tuple[int, list[int
     assert marker == "1"
     assert role == "authenticated"
     return backend_pid, rows
+
+
+def _seed_recovery_race(
+    harness: PostgresHarness,
+    administrator_auth: str,
+    source_student_ids: list[int],
+    target_count: int,
+    target_occupied: bool,
+) -> tuple[list[int], list[int]]:
+    now = now_local()
+    source_start = now + timedelta(days=2)
+    target_start = now + timedelta(days=3)
+    migration_engine = create_engine(harness.migration_url)
+    try:
+        with migration_engine.begin() as connection:
+            group_rows = []
+            session_rows = []
+            assignment_rows = []
+            for index, student_id in enumerate(source_student_ids):
+                group_id = 301 + index
+                session_id = 401 + index
+                group_rows.append(
+                    {
+                        "id": group_id,
+                        "name": f"Race origin {index}",
+                        "level": "Inicial",
+                        "modality": "Mat",
+                        "weekday": source_start.weekday(),
+                        "start_time": source_start.strftime("%H:%M"),
+                        "recurrence": "Puntual",
+                        "one_off_date": source_start.date(),
+                        "class_type": "group",
+                        "capacity": 2,
+                        "active": True,
+                    }
+                )
+                session_rows.append(
+                    {
+                        "id": session_id,
+                        "group_id": group_id,
+                        "starts_at": source_start,
+                        "duration_minutes": 60,
+                        "level": "Inicial",
+                        "modality": "Mat",
+                        "class_type": "group",
+                        "capacity": 2,
+                        "enabled": True,
+                        "manual": True,
+                    }
+                )
+                assignment_rows.append(
+                    {"session_id": session_id, "student_id": student_id}
+                )
+            target_session_ids = []
+            for index in range(target_count):
+                group_id = 351 + index
+                session_id = 451 + index
+                target_session_ids.append(session_id)
+                group_rows.append(
+                    {
+                        "id": group_id,
+                        "name": f"Race destination {index}",
+                        "level": "Avanzado",
+                        "modality": "Reformer",
+                        "weekday": target_start.weekday(),
+                        "start_time": target_start.strftime("%H:%M"),
+                        "recurrence": "Puntual",
+                        "one_off_date": target_start.date(),
+                        "class_type": "group",
+                        "capacity": 2,
+                        "active": True,
+                    }
+                )
+                session_rows.append(
+                    {
+                        "id": session_id,
+                        "group_id": group_id,
+                        "starts_at": target_start + timedelta(minutes=30 * index),
+                        "duration_minutes": 60,
+                        "level": "Inicial",
+                        "modality": "Suelo",
+                        "class_type": "group",
+                        "capacity": 2,
+                        "enabled": True,
+                        "manual": True,
+                    }
+                )
+                if target_occupied and index == 0:
+                    assignment_rows.append(
+                        {"session_id": session_id, "student_id": 103}
+                    )
+            connection.execute(insert(groups), group_rows)
+            connection.execute(insert(sessions), session_rows)
+            connection.execute(insert(session_students), assignment_rows)
+    finally:
+        migration_engine.dispose()
+
+    app_engine = make_engine(harness.app_url)
+    absence_ids = []
+    try:
+        with authenticated_subject(administrator_auth):
+            for student_id, index in zip(
+                source_student_ids, range(len(source_student_ids)), strict=True
+            ):
+                absence = bookings.register_absence(
+                    app_engine, student_id, 401 + index, registered_at=now
+                )
+                absence_ids.append(absence["id"])
+    finally:
+        app_engine.dispose()
+    return absence_ids, target_session_ids
+
+
+def _attempt_recovery(
+    harness: PostgresHarness,
+    administrator_auth: str,
+    absence_id: int,
+    target_session_id: int,
+    start_barrier: Barrier,
+) -> tuple[str, int | None]:
+    engine = make_engine(harness.app_url)
+    try:
+        with authenticated_subject(administrator_auth):
+            start_barrier.wait(timeout=15)
+            bookings.book_recovery(engine, absence_id, target_session_id)
+        return "confirmed", None
+    except DomainError as exc:
+        return "rejected", exc.status_code
+    finally:
+        engine.dispose()
+
+
+def _race_bookings(
+    harness: PostgresHarness,
+    administrator_auth: str,
+    requests: list[tuple[int, int]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> list[tuple[str, int | None]]:
+    # Disable only the in-process guard so these independent connections prove
+    # that the PostgreSQL row/advisory locks protect the shared state.
+    monkeypatch.setattr(bookings, "MUTATION_LOCK", nullcontext())
+    barrier = Barrier(len(requests))
+    with ThreadPoolExecutor(max_workers=len(requests)) as executor:
+        futures = [
+            executor.submit(
+                _attempt_recovery,
+                harness,
+                administrator_auth,
+                absence_id,
+                target_session_id,
+                barrier,
+            )
+            for absence_id, target_session_id in requests
+        ]
+        return [future.result(timeout=30) for future in futures]
 
 
 def test_fresh_migration_sets_role_boundaries_and_rls(
@@ -343,5 +514,315 @@ def test_application_transactions_scope_student_rows_and_reset_pooled_identity(
         assert second_rows == [102]
         assert admin_rows == [101, 102, 103]
         assert inactive_rows == []
+    finally:
+        engine.dispose()
+
+
+def test_postgres_export_keeps_a_repeatable_read_snapshot_during_writes(
+    postgres_migrated: PostgresHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    harness = postgres_migrated
+    _student_one_auth, _student_two_auth, administrator_auth, _inactive_auth = (
+        _seed_accounts(harness)
+    )
+    application_engine = make_engine(harness.app_url)
+    writer_engine = create_engine(harness.migration_url)
+    original_serialize = exports._serialize
+    writer_has_updated = False
+
+    def update_student_after_snapshot_starts(value):
+        nonlocal writer_has_updated
+        if not writer_has_updated:
+            writer_has_updated = True
+            with writer_engine.begin() as writer:
+                writer.execute(
+                    update(students)
+                    .where(students.c.id == 101)
+                    .values(name="Ana Updated", normalized_name="ana updated")
+                )
+        return original_serialize(value)
+
+    monkeypatch.setattr(exports, "_serialize", update_student_after_snapshot_starts)
+    try:
+        with authenticated_subject(administrator_auth):
+            content, _filename = exports.export_json(application_engine)
+        exported = json.loads(content)
+        assert writer_has_updated
+        assert exported["applicationAccounts"]
+        assert all(
+            "auth_user_id" not in account for account in exported["applicationAccounts"]
+        )
+        assert next(row for row in exported["students"] if row["id"] == 101)[
+            "name"
+        ] == ("Ana Test")
+        with writer_engine.connect() as writer:
+            assert (
+                writer.execute(
+                    select(students.c.name).where(students.c.id == 101)
+                ).scalar_one()
+                == "Ana Updated"
+            )
+    finally:
+        application_engine.dispose()
+        writer_engine.dispose()
+
+
+def test_postgres_admin_profile_correction_preserves_private_account_link(
+    postgres_migrated: PostgresHarness,
+) -> None:
+    harness = postgres_migrated
+    _student_one_auth, _student_two_auth, administrator_auth, _inactive_auth = (
+        _seed_accounts(harness)
+    )
+    engine = make_engine(harness.app_url)
+    migration_engine = create_engine(harness.migration_url)
+    actor = Actor(
+        account_id="00000000-0000-4000-8000-000000000203",
+        auth_user_id=administrator_auth,
+        role="administrator",
+        student_id=None,
+        email="admin@example.test",
+        active=True,
+        must_change_password=False,
+    )
+    try:
+        with authenticated_subject(administrator_auth):
+            result = administration.correct_student_profile(
+                engine,
+                101,
+                "Ana Corregida",
+                "+34600000111",
+                actor,
+                "Corrección sintética",
+            )
+        assert result == {
+            "id": 101,
+            "name": "Ana Corregida",
+            "phone": "+34600000111",
+        }
+        with migration_engine.connect() as connection:
+            account_link = connection.execute(
+                select(application_accounts.c.student_id).where(
+                    application_accounts.c.id == "00000000-0000-4000-8000-000000000201"
+                )
+            ).scalar_one()
+            audit_payload = connection.execute(
+                select(audit_events.c.before_json, audit_events.c.after_json).where(
+                    audit_events.c.action == "student_profile_corrected"
+                )
+            ).one()
+        assert account_link == 101
+        assert "accountId" not in json.loads(audit_payload.before_json)
+        assert "accountId" not in json.loads(audit_payload.after_json)
+    finally:
+        engine.dispose()
+        migration_engine.dispose()
+
+
+def test_postgres_restore_preserves_business_ids_relations_and_audit(
+    postgres_migrated: PostgresHarness, tmp_path, fixed_clock
+) -> None:
+    harness = postgres_migrated
+    source_url = f"sqlite:///{(tmp_path / 'business-source.sqlite').as_posix()}"
+    upgrade_database(source_url)
+    source_engine = make_engine(source_url)
+    admin_account_id = "00000000-0000-4000-8000-000000000301"
+    try:
+        seed_data(source_engine, fixed_clock)
+        with source_engine.begin() as connection:
+            connection.execute(
+                insert(application_accounts).values(
+                    id=admin_account_id,
+                    auth_user_id="00000000-0000-4000-8000-000000000302",
+                    student_id=None,
+                    email="restore-admin@example.test",
+                    role="administrator",
+                    active=True,
+                    must_change_password=False,
+                    created_at=fixed_clock,
+                )
+            )
+            connection.execute(
+                insert(audit_events).values(
+                    actor_account_id=admin_account_id,
+                    action="corrected",
+                    entity_type="student",
+                    entity_id="1",
+                    reason="synthetic restore test",
+                    before_json='{"name":"Antes"}',
+                    after_json='{"name":"Después"}',
+                    created_at=fixed_clock,
+                )
+            )
+        content, _filename = exports.export_json(source_engine)
+    finally:
+        source_engine.dispose()
+
+    payload = json.loads(content)
+    destination_engine = create_engine(harness.migration_url)
+    try:
+        exports.restore_business_backup(destination_engine, payload)
+        with destination_engine.connect() as connection:
+            restored_student_ids = (
+                connection.execute(select(students.c.id).order_by(students.c.id))
+                .scalars()
+                .all()
+            )
+            restored_group_student_ids = connection.execute(
+                select(
+                    session_students.c.session_id, session_students.c.student_id
+                ).order_by(session_students.c.session_id, session_students.c.student_id)
+            ).all()
+            restored_account = (
+                connection.execute(
+                    select(application_accounts).where(
+                        application_accounts.c.id == admin_account_id
+                    )
+                )
+                .mappings()
+                .one()
+            )
+            restored_audit = (
+                connection.execute(
+                    select(audit_events).where(
+                        audit_events.c.actor_account_id == admin_account_id
+                    )
+                )
+                .mappings()
+                .one()
+            )
+            restored_recovery_count = connection.execute(
+                select(func.count()).select_from(recoveries)
+            ).scalar_one()
+        assert restored_student_ids == [row["id"] for row in payload["students"]]
+        assert restored_group_student_ids == [
+            (row["session_id"], row["student_id"])
+            for row in sorted(
+                payload["sessionStudents"],
+                key=lambda row: (row["session_id"], row["student_id"]),
+            )
+        ]
+        assert restored_account["id"] == admin_account_id
+        assert restored_account["auth_user_id"] is None
+        assert restored_account["active"] is False
+        assert restored_account["must_change_password"] is True
+        assert restored_audit["reason"] == "synthetic restore test"
+        assert restored_audit["actor_account_id"] == admin_account_id
+        assert restored_recovery_count == len(payload["recoveries"])
+        with destination_engine.begin() as connection:
+            new_audit = connection.execute(
+                insert(audit_events)
+                .values(
+                    actor_account_id=admin_account_id,
+                    action="sequence-check",
+                    entity_type="test",
+                    entity_id="sequence",
+                    reason="verify restored sequence",
+                    created_at=fixed_clock,
+                )
+                .returning(audit_events.c.id)
+            ).scalar_one()
+        assert new_audit > restored_audit["id"]
+    finally:
+        destination_engine.dispose()
+
+
+def test_postgres_concurrent_recoveries_compete_for_the_last_target_place(
+    postgres_migrated: PostgresHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    harness = postgres_migrated
+    _student_one_auth, _student_two_auth, administrator_auth, _inactive_auth = (
+        _seed_accounts(harness)
+    )
+    absence_ids, target_ids = _seed_recovery_race(
+        harness,
+        administrator_auth,
+        [101, 102],
+        target_count=1,
+        target_occupied=True,
+    )
+    outcomes = _race_bookings(
+        harness,
+        administrator_auth,
+        [(absence_ids[0], target_ids[0]), (absence_ids[1], target_ids[0])],
+        monkeypatch,
+    )
+    assert sorted(result[0] for result in outcomes) == ["confirmed", "rejected"]
+    assert [result[1] for result in outcomes if result[0] == "rejected"] == [409]
+
+    engine = create_engine(harness.migration_url)
+    try:
+        with engine.connect() as connection:
+            assert (
+                connection.execute(
+                    select(func.count())
+                    .select_from(recoveries)
+                    .where(
+                        recoveries.c.session_id == target_ids[0],
+                        recoveries.c.status == "confirmed",
+                    )
+                ).scalar_one()
+                == 1
+            )
+            statuses = (
+                connection.execute(
+                    select(recovery_entitlements.c.status)
+                    .where(recovery_entitlements.c.absence_id.in_(absence_ids))
+                    .order_by(recovery_entitlements.c.absence_id)
+                )
+                .scalars()
+                .all()
+            )
+            assert statuses.count("consumed") == 1
+            assert statuses.count("available") == 1
+    finally:
+        engine.dispose()
+
+
+def test_postgres_concurrent_bookings_compete_for_the_same_entitlement(
+    postgres_migrated: PostgresHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    harness = postgres_migrated
+    _student_one_auth, _student_two_auth, administrator_auth, _inactive_auth = (
+        _seed_accounts(harness)
+    )
+    absence_ids, target_ids = _seed_recovery_race(
+        harness,
+        administrator_auth,
+        [101],
+        target_count=2,
+        target_occupied=False,
+    )
+    outcomes = _race_bookings(
+        harness,
+        administrator_auth,
+        [(absence_ids[0], target_ids[0]), (absence_ids[0], target_ids[1])],
+        monkeypatch,
+    )
+    assert sorted(result[0] for result in outcomes) == ["confirmed", "rejected"]
+    assert [result[1] for result in outcomes if result[0] == "rejected"] == [409]
+
+    engine = create_engine(harness.migration_url)
+    try:
+        with engine.connect() as connection:
+            assert (
+                connection.execute(
+                    select(func.count())
+                    .select_from(recoveries)
+                    .where(
+                        recoveries.c.absence_id == absence_ids[0],
+                        recoveries.c.status == "confirmed",
+                    )
+                ).scalar_one()
+                == 1
+            )
+            assert (
+                connection.execute(
+                    select(recovery_entitlements.c.status).where(
+                        recovery_entitlements.c.absence_id == absence_ids[0]
+                    )
+                ).scalar_one()
+                == "consumed"
+            )
     finally:
         engine.dispose()

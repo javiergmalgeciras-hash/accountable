@@ -68,8 +68,8 @@ class PortalAbsenceWrite(BaseModel):
 
 
 class PolicyWrite(BaseModel):
-    notice_hours: int = Field(alias="noticeHours", ge=0)
-    recovery_days: int = Field(alias="recoveryDays", ge=1)
+    notice_hours: int = Field(alias="noticeHours", ge=0, strict=True)
+    recovery_days: int = Field(alias="recoveryDays", ge=1, strict=True)
     reason: str = Field(min_length=1, max_length=1000)
 
 

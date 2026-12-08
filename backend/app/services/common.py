@@ -39,6 +39,26 @@ def as_local(value: datetime) -> datetime:
     )
 
 
+def as_instant(value: datetime) -> datetime:
+    """Interpret a center-local time as an instant and return it in UTC."""
+    local = (
+        value.astimezone(BUSINESS_ZONE)
+        if value.tzinfo is not None
+        else value.replace(tzinfo=BUSINESS_ZONE)
+    )
+    return local.astimezone(UTC)
+
+
+def add_elapsed(value: datetime, delta: timedelta) -> datetime:
+    """Add elapsed time, preserving DST transitions in the center timezone."""
+    return (as_instant(value) + delta).astimezone(BUSINESS_ZONE)
+
+
+def subtract_elapsed(value: datetime, delta: timedelta) -> datetime:
+    """Subtract elapsed time, preserving DST transitions in the center timezone."""
+    return (as_instant(value) - delta).astimezone(BUSINESS_ZONE)
+
+
 def now_local() -> datetime:
     # A test-only override keeps API and seed data on the same controlled clock.
     test_now = os.getenv("PILATES_TEST_NOW")

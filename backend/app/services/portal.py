@@ -9,6 +9,7 @@ from backend.app.tables import (
     absences,
     groups,
     recoveries,
+    recovery_entitlements,
     session_students,
     sessions,
     students,
@@ -87,7 +88,20 @@ def get_student_portal(engine, actor: Actor) -> dict:
             )
         own_absences = (
             connection.execute(
-                select(absences.c.id, absences.c.session_id, absences.c.registered_at)
+                select(
+                    absences.c.id,
+                    absences.c.session_id,
+                    absences.c.registered_at,
+                    sessions.c.starts_at.label("session_starts_at"),
+                    groups.c.name.label("group_name"),
+                    recovery_entitlements.c.expires_on.label("deadline"),
+                )
+                .join(sessions, sessions.c.id == absences.c.session_id)
+                .join(groups, groups.c.id == sessions.c.group_id)
+                .join(
+                    recovery_entitlements,
+                    recovery_entitlements.c.absence_id == absences.c.id,
+                )
                 .where(
                     absences.c.student_id == actor.student_id,
                     absences.c.status == "accepted",
@@ -148,6 +162,9 @@ def get_student_portal(engine, actor: Actor) -> dict:
                 "id": row.id,
                 "sessionId": row.session_id,
                 "registeredAt": to_iso(row.registered_at),
+                "sessionStartsAt": to_iso(row.session_starts_at),
+                "groupName": row.group_name,
+                "deadline": row.deadline.isoformat(),
             }
             for row in own_absences
         ]

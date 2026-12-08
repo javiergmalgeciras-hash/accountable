@@ -5,15 +5,19 @@ import { AbsencesPage } from './AbsencesPage';
 import type { AbsenceRecord, RecoveryOption } from '../types';
 
 const apiMock = vi.hoisted(() => ({
-  absences: vi.fn(),
   students: vi.fn(),
   studentSessions: vi.fn(),
+}));
+
+const bookingsMock = vi.hoisted(() => ({
+  absences: vi.fn(),
   registerAbsence: vi.fn(),
   recoveryOptions: vi.fn(),
   bookRecovery: vi.fn(),
 }));
 
 vi.mock('../api/client', () => ({ api: apiMock }));
+vi.mock('../api/bookings', () => ({ bookingsApi: bookingsMock }));
 
 const absence: AbsenceRecord = {
   id: 1,
@@ -82,11 +86,11 @@ const studentSession = {
 describe('búsqueda de recuperaciones', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    apiMock.absences.mockResolvedValue([absence]);
+    bookingsMock.absences.mockResolvedValue([absence]);
     apiMock.students.mockResolvedValue([student]);
     apiMock.studentSessions.mockResolvedValue([studentSession]);
-    apiMock.registerAbsence.mockResolvedValue({});
-    apiMock.recoveryOptions.mockResolvedValue([]);
+    bookingsMock.registerAbsence.mockResolvedValue({});
+    bookingsMock.recoveryOptions.mockResolvedValue([]);
   });
 
   it('muestra el plazo aunque no haya sesiones compatibles', async () => {
@@ -106,7 +110,7 @@ describe('búsqueda de recuperaciones', () => {
 
   it('muestra el resumen y confirma una recuperación compatible', async () => {
     const user = userEvent.setup();
-    apiMock.recoveryOptions.mockResolvedValue([recovery]);
+    bookingsMock.recoveryOptions.mockResolvedValue([recovery]);
     render(<AbsencesPage />);
 
     await user.click(
@@ -123,7 +127,7 @@ describe('búsqueda de recuperaciones', () => {
     await user.click(screen.getByRole('button', { name: 'Confirmar reserva' }));
 
     await waitFor(() =>
-      expect(apiMock.bookRecovery).toHaveBeenCalledWith(1, 21),
+      expect(bookingsMock.bookRecovery).toHaveBeenCalledWith(1, 21),
     );
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Recuperación confirmada para Alumna de prueba.',
@@ -135,7 +139,9 @@ describe('búsqueda de recuperaciones', () => {
 
   it('presenta errores al buscar opciones o reservar una recuperación', async () => {
     const user = userEvent.setup();
-    apiMock.recoveryOptions.mockRejectedValueOnce(new Error('No hay conexión'));
+    bookingsMock.recoveryOptions.mockRejectedValueOnce(
+      new Error('No hay conexión'),
+    );
     render(<AbsencesPage />);
 
     await user.click(
@@ -145,14 +151,16 @@ describe('búsqueda de recuperaciones', () => {
       'No hay conexión',
     );
 
-    apiMock.recoveryOptions.mockResolvedValueOnce([recovery]);
+    bookingsMock.recoveryOptions.mockResolvedValueOnce([recovery]);
     await user.click(
       screen.getByRole('button', { name: 'Buscar recuperación' }),
     );
     await user.click(
       await screen.findByRole('button', { name: 'Elegir sesión' }),
     );
-    apiMock.bookRecovery.mockRejectedValueOnce(new Error('La clase se llenó'));
+    bookingsMock.bookRecovery.mockRejectedValueOnce(
+      new Error('La clase se llenó'),
+    );
     await user.click(screen.getByRole('button', { name: 'Confirmar reserva' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'La clase se llenó',
@@ -183,7 +191,7 @@ describe('búsqueda de recuperaciones', () => {
     );
 
     await waitFor(() =>
-      expect(apiMock.registerAbsence).toHaveBeenCalledWith(
+      expect(bookingsMock.registerAbsence).toHaveBeenCalledWith(
         student.id,
         studentSession.id,
       ),

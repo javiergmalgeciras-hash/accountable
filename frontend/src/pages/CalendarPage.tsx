@@ -93,7 +93,7 @@ export function CalendarPage() {
     if (groupId === '') return;
     try {
       const sessionDay = startsAt.slice(0, 10);
-      await api.enableManualSession(groupId, new Date(startsAt).toISOString());
+      await api.enableManualSession(groupId, startsAt);
       setNotice('Se habilitó una sesión para el día no lectivo.');
       setDay(sessionDay);
       setCalendarStart(sessionDay);
@@ -234,9 +234,11 @@ export function CalendarPage() {
                         · {session.group.name}
                       </span>
                       <span>
-                        {session.manual
-                          ? 'Habilitada manualmente'
-                          : 'Sesión recurrente'}{' '}
+                        {session.group.recurrence === 'Puntual'
+                          ? 'Clase puntual'
+                          : session.manual
+                            ? 'Habilitada manualmente'
+                            : 'Sesión recurrente'}{' '}
                         · {session.occupancy} de {session.capacity}
                       </span>
                     </li>

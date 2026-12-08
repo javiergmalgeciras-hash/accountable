@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { accountsApi } from '../api/accounts';
 import { api } from '../api/client';
 import {
   normalizeOptionalPhone,
@@ -9,11 +10,123 @@ import type { Group, Student } from '../types';
 type Props = { search: string };
 const emptyForm = { name: '', phone: '', groupIds: [] as number[] };
 
+type StudentAccountDialogProps = {
+  student: Student;
+  onClose: () => void;
+  onCreated: (email: string) => void;
+};
+
+function StudentAccountDialog({
+  student,
+  onClose,
+  onCreated,
+}: StudentAccountDialogProps) {
+  const [email, setEmail] = useState('');
+  const [initialPassword, setInitialPassword] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  function finishCreation(
+    pending: ReturnType<typeof accountsApi.createStudentAccount>,
+  ) {
+    void pending
+      .then((account) => {
+        onCreated(account.email);
+        onClose();
+      })
+      .catch((cause: unknown) => {
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : 'No se pudo crear la cuenta de acceso.',
+        );
+      })
+      .finally(() => setSaving(false));
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (saving) return;
+    setError('');
+    setSaving(true);
+    const pending = accountsApi.createStudentAccount(student.id, {
+      email: email.trim(),
+      initialPassword,
+    });
+    setInitialPassword('');
+    finishCreation(pending);
+  }
+
+  return (
+    <div className="dialog-backdrop" role="presentation">
+      <section
+        className="confirm-dialog student-account-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="student-account-dialog-title"
+      >
+        <h2 id="student-account-dialog-title">
+          Crear acceso para {student.name}
+        </h2>
+        <p>
+          Introduce el correo y una contraseña inicial. La contraseña no se
+          guarda en la ficha del alumno. Comunica las credenciales por un medio
+          privado; el alumno tendrá que cambiarla al iniciar sesión por primera
+          vez.
+        </p>
+        {error && (
+          <p className="error-message" role="alert">
+            {error}
+          </p>
+        )}
+        <form onSubmit={submit} aria-busy={saving}>
+          <label htmlFor="student-account-email">Correo electrónico</label>
+          <input
+            id="student-account-email"
+            type="email"
+            autoComplete="email"
+            maxLength={254}
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+          <label htmlFor="student-account-initial-password">
+            Contraseña inicial
+          </label>
+          <input
+            id="student-account-initial-password"
+            type="password"
+            autoComplete="new-password"
+            maxLength={256}
+            required
+            value={initialPassword}
+            onChange={(event) => setInitialPassword(event.target.value)}
+          />
+          <div className="form-actions">
+            <button className="button primary" type="submit" disabled={saving}>
+              {saving ? 'Creando cuenta…' : 'Crear cuenta de acceso'}
+            </button>
+            <button
+              className="button secondary"
+              type="button"
+              disabled={saving}
+              onClick={onClose}
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}
+
 export function StudentsPage({ search }: Props) {
   const [students, setStudents] = useState<Student[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [form, setForm] = useState(emptyForm);
   const [editing, setEditing] = useState<Student | null>(null);
+  const [accountStudent, setAccountStudent] = useState<Student | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -143,6 +256,18 @@ export function StudentsPage({ search }: Props) {
     }));
   }
 
+  function accountCreated(studentId: number, email: string) {
+    setStudents((current) =>
+      current.map((student) =>
+        student.id === studentId ? { ...student, hasAccount: true } : student,
+      ),
+    );
+    setNotice(
+      `Se creó la cuenta de acceso de ${accountStudent?.name} (${email}). Comunica las credenciales por un medio privado.`,
+    );
+    setAccountStudent(null);
+  }
+
   return (
     <div className="page-content">
       <div className="page-heading">
@@ -197,6 +322,11 @@ export function StudentsPage({ search }: Props) {
                             .join(' · ')
                         : 'Sin grupo asignado'}
                     </small>
+                    <small>
+                      {student.hasAccount
+                        ? 'Cuenta de acceso creada'
+                        : 'Sin cuenta de acceso'}
+                    </small>
                   </div>
                   <div className="item-actions">
                     <button
@@ -206,6 +336,15 @@ export function StudentsPage({ search }: Props) {
                     >
                       Editar
                     </button>
+                    {!student.hasAccount && student.active && (
+                      <button
+                        className="button small secondary"
+                        type="button"
+                        onClick={() => setAccountStudent(student)}
+                      >
+                        Crear acceso
+                      </button>
+                    )}
                     <button
                       className="text-button destructive"
                       type="button"
@@ -295,6 +434,13 @@ export function StudentsPage({ search }: Props) {
           </p>
         </section>
       </div>
+      {accountStudent && (
+        <StudentAccountDialog
+          student={accountStudent}
+          onClose={() => setAccountStudent(null)}
+          onCreated={(email) => accountCreated(accountStudent.id, email)}
+        />
+      )}
     </div>
   );
 }

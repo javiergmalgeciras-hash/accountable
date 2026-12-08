@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { downloadExport } from '../api/exports';
 import { ExportPanel } from './ExportPanel';
@@ -49,6 +49,37 @@ describe('panel de copias', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Servicio no disponible',
+    );
+  });
+
+  it('muestra carga y bloquea la otra descarga mientras espera', async () => {
+    let finishDownload:
+      ((file: { blob: Blob; filename: string }) => void) | undefined;
+    vi.mocked(downloadExport).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishDownload = resolve;
+        }),
+    );
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    render(<ExportPanel />);
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Descargar Excel (.xlsx)' }),
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Preparando Excel…' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Descargar copia JSON' }),
+    ).toBeDisabled();
+
+    await act(async () => {
+      finishDownload?.({ blob: new Blob(['xlsx']), filename: 'backup.xlsx' });
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Copia descargada: backup.xlsx',
     );
   });
 });

@@ -14,6 +14,7 @@ const records: Student[] = [
     phone: '+34612345678',
     active: true,
     groupIds: [3, 8],
+    hasAccount: false,
   },
 ];
 

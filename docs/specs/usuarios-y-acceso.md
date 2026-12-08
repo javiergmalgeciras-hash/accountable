@@ -15,6 +15,7 @@ La aplicación tiene exactamente dos roles autenticados: **Administradora** y **
 - La autenticación usa Supabase Auth con correo electrónico y contraseña.
 - Cada cuenta de alumno tiene un correo único. Se vincula con el registro del alumno mediante su identificador interno inmutable, independiente del nombre, teléfono y correo. El identificador interno de cuenta también es estable y no depende del UUID que genere Supabase Auth.
 - Al crear una cuenta, la administradora proporciona un correo y establece una contraseña inicial. Comunica las credenciales iniciales al alumno por un medio privado; el alumno debe cambiar la contraseña en su primer inicio de sesión.
+- La lista de alumnos indica si cada ficha tiene una cuenta activa y permite crear el acceso únicamente cuando falta. La contraseña inicial se borra del formulario al enviar y la interfaz recuerda comunicar las credenciales por un medio privado.
 - Las contraseñas no se guardan en tablas de negocio ni se exponen en registros de aplicación o respuestas de la API. La recuperación automática de contraseña está fuera de este cambio.
 - El backend aplica el cambio obligatorio de contraseña a todas las rutas de negocio. Mientras esté pendiente, solo permite completar el cambio inicial y cerrar sesión; ocultar páginas en el frontend no sustituye esta regla.
 - El rol y el estado de la cuenta se asignan y modifican en el servidor, no desde campos de petición ni metadata editable del usuario. La primera cuenta Administradora se aprovisiona manualmente mediante un procedimiento operador seguro.

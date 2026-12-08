@@ -52,7 +52,19 @@ vi.mock('./components/ExportPanel', () => ({
   ExportPanel: () => <div>Contenido de copias</div>,
 }));
 vi.mock('./pages/StudioSettingsPage', () => ({
-  StudioSettingsPage: () => <div>Contenido de ajustes</div>,
+  StudioSettingsPage: ({
+    onOpenCorrections,
+  }: {
+    onOpenCorrections?: () => void;
+  }) => (
+    <div>
+      Contenido de ajustes
+      <button onClick={onOpenCorrections}>Correcciones administrativas</button>
+    </div>
+  ),
+}));
+vi.mock('./pages/AdminCorrectionsPage', () => ({
+  AdminCorrectionsPage: () => <div>Contenido de correcciones</div>,
 }));
 
 const student: Student = {
@@ -61,6 +73,7 @@ const student: Student = {
   phone: '600 000 000',
   active: true,
   groupIds: [],
+  hasAccount: false,
 };
 
 function installLocalStorage(): void {
@@ -110,8 +123,7 @@ describe('navegación y búsqueda global', () => {
     expect(window.localStorage.getItem(themeStorageKey)).toBe('light');
   });
 
-  it('restaura el modo oscuro y mantiene el control en todas las áreas', async () => {
-    const user = userEvent.setup();
+  it('restaura el modo oscuro y mantiene el control en todas las áreas', () => {
     window.localStorage.setItem(themeStorageKey, 'dark');
     render(<App />);
 
@@ -129,7 +141,7 @@ describe('navegación y búsqueda global', () => {
       'Calendario del centro',
       'Agenda',
     ]) {
-      await user.click(within(nav).getByRole('button', { name: label }));
+      fireEvent.click(within(nav).getByRole('button', { name: label }));
       expect(
         screen.getByRole('button', { name: 'Abrir menú de usuario' }),
       ).toBeVisible();
@@ -208,6 +220,10 @@ describe('navegación y búsqueda global', () => {
       ),
     );
     expect(screen.getByText('Contenido de ajustes')).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: 'Correcciones administrativas' }),
+    );
+    expect(screen.getByText('Contenido de correcciones')).toBeInTheDocument();
   });
 
   it('busca con retraso y abre la ficha del alumno seleccionado', async () => {

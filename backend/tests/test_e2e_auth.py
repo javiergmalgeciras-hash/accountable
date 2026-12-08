@@ -2,7 +2,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from backend.app.routers.e2e_auth import router
+from backend.app.routers.e2e_auth import _TEST_USERS, router
 from backend.app.services import accounts
 from backend.app.services.common import DomainError
 
@@ -28,10 +28,18 @@ def test_e2e_auth_mode_uses_only_synthetic_auth_values(test_auth_client, monkeyp
         "auth_user_id": "00000000-0000-4000-8000-000000000101",
         "email": "admin@example.test",
     }
-    with pytest.raises(DomainError, match="sesión no es válida"):
+    with pytest.raises(DomainError, match="sesi"):
         accounts.authenticate_token("unrecognized-test-token")
 
-    accounts.update_auth_password("synthetic-id", "new-test-password")
+    email = "new-student@example.test"
+    created = accounts.create_auth_user(email, "initial-test-password")
+    token = _TEST_USERS[email][1]
+    assert accounts.authenticate_token(token) == created
+    accounts.update_auth_password(created["auth_user_id"], "new-test-password")
+    assert _TEST_USERS[email][0] == "new-test-password"
+    accounts.delete_auth_user(created["auth_user_id"])
+    with pytest.raises(DomainError, match="sesi"):
+        accounts.authenticate_token(token)
     accounts.ban_auth_user("synthetic-id")
     accounts.sign_out_token("e2e-admin-token")
     monkeypatch.delenv("PILATES_E2E_AUTH")

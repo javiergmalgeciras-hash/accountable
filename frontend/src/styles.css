@@ -843,6 +843,92 @@ a {
   flex-wrap: wrap;
   gap: 10px;
 }
+.correction-workspace {
+  width: min(100%, 920px);
+  overflow: hidden;
+}
+.correction-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 12px 0;
+}
+.correction-tabs button {
+  flex: 0 0 auto;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: var(--segmented-ink);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 620;
+  cursor: pointer;
+}
+.correction-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--blue);
+  color: var(--deep);
+}
+.correction-tabs button:focus-visible {
+  outline: 3px solid var(--deep);
+  outline-offset: -3px;
+}
+.correction-form-panel {
+  width: min(100%, 690px);
+  padding: 22px;
+}
+.correction-form-panel form {
+  display: grid;
+  gap: 15px;
+}
+.correction-form-panel h2 {
+  margin: 0;
+  color: var(--deep);
+  font-size: 19px;
+}
+.correction-form-panel label {
+  display: grid;
+  gap: 7px;
+  color: var(--form-label-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.correction-form-panel input,
+.correction-form-panel select,
+.correction-form-panel textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--form-control-border);
+  border-radius: 9px;
+  color: var(--ink);
+  background: var(--surface);
+  font: inherit;
+}
+.correction-form-panel textarea {
+  min-height: 92px;
+  resize: vertical;
+}
+.correction-form-panel input:focus,
+.correction-form-panel select:focus,
+.correction-form-panel textarea:focus {
+  border-color: var(--blue);
+}
+.correction-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.correction-context {
+  margin: 0;
+  padding: 12px;
+  border-radius: 9px;
+  color: var(--muted-blue);
+  background: var(--pale-blue);
+  line-height: 1.5;
+}
 .session-card {
   min-width: 0;
   overflow: hidden;
@@ -1626,6 +1712,8 @@ a {
 }
 .confirm-dialog {
   width: min(100%, 460px);
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
   padding: 23px;
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -1868,6 +1956,12 @@ a {
   }
   .page-content {
     padding: 21px 15px 32px;
+  }
+  .correction-form-panel {
+    padding: 18px 14px;
+  }
+  .correction-fields {
+    grid-template-columns: 1fr;
   }
   .page-heading {
     align-items: flex-start;

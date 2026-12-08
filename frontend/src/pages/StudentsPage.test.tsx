@@ -12,13 +12,19 @@ const apiMock = vi.hoisted(() => ({
   deactivateStudent: vi.fn(),
 }));
 
+const accountsMock = vi.hoisted(() => ({
+  createStudentAccount: vi.fn(),
+}));
+
 vi.mock('../api/client', () => ({ api: apiMock }));
+vi.mock('../api/accounts', () => ({ accountsApi: accountsMock }));
 
 const student: Student = {
   id: 8,
   name: 'Ana García',
   phone: '+34600123456',
   active: true,
+  hasAccount: false,
   groupIds: [3],
 };
 
@@ -53,6 +59,11 @@ describe('gestión de alumnos', () => {
     apiMock.createStudent.mockResolvedValue(student);
     apiMock.updateStudent.mockResolvedValue(student);
     apiMock.deactivateStudent.mockResolvedValue(undefined);
+    accountsMock.createStudentAccount.mockResolvedValue({
+      accountId: 'account-8',
+      studentId: student.id,
+      email: 'ana@example.test',
+    });
   });
 
   it('carga alumnos y grupos y presenta los datos y las asignaciones', async () => {
@@ -201,5 +212,121 @@ describe('gestión de alumnos', () => {
     const { unmount } = render(<StudentsPage search="Sin resultados" />);
     expect(await screen.findByText('No hay coincidencias')).toBeInTheDocument();
     unmount();
+  });
+
+  it('muestra el estado de cuenta y ofrece crear acceso solo si falta', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<StudentsPage search="" />);
+
+    expect(await screen.findByText('Sin cuenta de acceso')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Crear acceso' }));
+    expect(
+      screen.getByRole('dialog', { name: 'Crear acceso para Ana García' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/La contraseña no se guarda en la ficha del alumno/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/cambiarla al iniciar sesión por primera vez/),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    unmount();
+
+    apiMock.students.mockResolvedValueOnce([{ ...student, hasAccount: true }]);
+    const secondRender = render(<StudentsPage search="con cuenta" />);
+    expect(
+      await screen.findByText('Cuenta de acceso creada'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Crear acceso' }),
+    ).not.toBeInTheDocument();
+    secondRender.unmount();
+  });
+
+  it('crea el acceso, limpia la contraseña al enviar y pide comunicar credenciales en privado', async () => {
+    const user = userEvent.setup();
+    let finishCreation!: (account: {
+      accountId: string;
+      studentId: number;
+      email: string;
+    }) => void;
+    accountsMock.createStudentAccount.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishCreation = resolve;
+      }),
+    );
+    render(<StudentsPage search="" />);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Crear acceso' }),
+    );
+    await user.type(
+      screen.getByLabelText('Correo electrónico'),
+      'ana@example.test',
+    );
+    await user.type(
+      screen.getByLabelText('Contraseña inicial'),
+      'Inicio-sintetico-123',
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Crear cuenta de acceso' }),
+    );
+
+    await waitFor(() =>
+      expect(accountsMock.createStudentAccount).toHaveBeenCalledWith(8, {
+        email: 'ana@example.test',
+        initialPassword: 'Inicio-sintetico-123',
+      }),
+    );
+    expect(screen.getByLabelText('Contraseña inicial')).toHaveValue('');
+    expect(
+      screen.getByRole('button', { name: 'Creando cuenta…' }),
+    ).toBeDisabled();
+
+    finishCreation({
+      accountId: 'account-8',
+      studentId: 8,
+      email: 'ana@example.test',
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Se creó la cuenta de acceso de Ana García (ana@example.test).',
+    );
+    expect(
+      await screen.findByText('Cuenta de acceso creada'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Crear acceso' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('limpia la contraseña también cuando falla la creación y permite reintentar', async () => {
+    const user = userEvent.setup();
+    accountsMock.createStudentAccount.mockRejectedValueOnce(
+      new Error('El correo ya está en uso.'),
+    );
+    render(<StudentsPage search="" />);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Crear acceso' }),
+    );
+    await user.type(
+      screen.getByLabelText('Correo electrónico'),
+      'ana@example.test',
+    );
+    await user.type(
+      screen.getByLabelText('Contraseña inicial'),
+      'Inicio-sintetico-123',
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Crear cuenta de acceso' }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'El correo ya está en uso.',
+    );
+    expect(screen.getByLabelText('Contraseña inicial')).toHaveValue('');
+    expect(
+      screen.getByRole('button', { name: 'Crear cuenta de acceso' }),
+    ).toBeEnabled();
   });
 });

@@ -15,6 +15,10 @@ export function StudentPortalPage() {
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [selectedRecovery, setSelectedRecovery] = useState<{
+    absence: StudentPortalData['absences'][number];
+    option: PortalRecoveryOption;
+  } | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -96,6 +100,7 @@ export function StudentPortalPage() {
     try {
       await portalApi.bookRecovery(absenceId, sessionId);
       setNotice('La clase de recuperación quedó reservada.');
+      setSelectedRecovery(null);
       setOptions({});
       await refresh();
     } catch (cause) {
@@ -199,7 +204,11 @@ export function StudentPortalPage() {
           );
           return (
             <div className="portal-absence" key={absence.id}>
-              <p>Ausencia del {formatDateTime(absence.registeredAt)}</p>
+              <p>
+                Ausencia en {absence.groupName} ·{' '}
+                {formatDateTime(absence.sessionStartsAt)}. Avisada el{' '}
+                {formatDateTime(absence.registeredAt)}
+              </p>
               {recovery ? (
                 <p>
                   Recuperación confirmada:{' '}
@@ -223,9 +232,9 @@ export function StudentPortalPage() {
                       <button
                         className="button primary"
                         disabled={working}
-                        onClick={() => void bookRecovery(absence.id, option.id)}
+                        onClick={() => setSelectedRecovery({ absence, option })}
                       >
-                        Reservar
+                        Elegir sesión
                       </button>
                     </div>
                   ))}
@@ -236,6 +245,71 @@ export function StudentPortalPage() {
         })}
         {!data.absences.length && <p>No tienes ausencias registradas.</p>}
       </section>
+      {selectedRecovery && (
+        <div className="dialog-backdrop" role="presentation">
+          <section
+            className="confirm-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="portal-recovery-confirm-title"
+          >
+            <h2 id="portal-recovery-confirm-title">Confirmar recuperación</h2>
+            <p>
+              Revisa el resumen de la ausencia y la clase que quieres reservar.
+            </p>
+            <div className="confirmation-summary">
+              <span>
+                Ausencia en {selectedRecovery.absence.groupName} ·{' '}
+                {formatDateTime(selectedRecovery.absence.sessionStartsAt)}
+              </span>
+              <strong>
+                {formatDateTime(selectedRecovery.option.startsAt)} ·{' '}
+                {selectedRecovery.option.group.name}
+              </strong>
+              <span>
+                {selectedRecovery.option.group.level} ·{' '}
+                {selectedRecovery.option.group.modality}
+              </span>
+              <span>
+                Derecho disponible hasta{' '}
+                {new Intl.DateTimeFormat('es-ES', {
+                  timeZone: 'UTC',
+                  dateStyle: 'long',
+                }).format(
+                  new Date(`${selectedRecovery.absence.deadline}T12:00:00Z`),
+                )}
+                .
+              </span>
+            </div>
+            <p>
+              La reserva confirmada no se puede cancelar desde la aplicación.
+            </p>
+            <div className="form-actions">
+              <button
+                className="button primary"
+                type="button"
+                disabled={working}
+                onClick={() =>
+                  void bookRecovery(
+                    selectedRecovery.absence.id,
+                    selectedRecovery.option.id,
+                  )
+                }
+              >
+                Confirmar reserva
+              </button>
+              <button
+                className="button secondary"
+                type="button"
+                disabled={working}
+                onClick={() => setSelectedRecovery(null)}
+              >
+                Volver
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

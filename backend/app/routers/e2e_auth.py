@@ -1,6 +1,9 @@
 import os
+import uuid
 
 from fastapi import APIRouter, HTTPException, Request, Response
+
+from backend.app.services.common import DomainError
 
 router = APIRouter(prefix="/auth/v1", tags=["e2e-auth"])
 
@@ -40,6 +43,46 @@ def _session_user(email: str, user_id: str) -> dict[str, object]:
         "created_at": "2026-01-01T00:00:00Z",
         "updated_at": "2026-01-01T00:00:00Z",
     }
+
+
+def authenticate_test_token(token: str) -> dict[str, str] | None:
+    _require_e2e_mode()
+    for email, (_password, test_token, user_id) in _TEST_USERS.items():
+        if token == test_token:
+            return {"auth_user_id": user_id, "email": email}
+    return None
+
+
+def create_test_auth_user(email: str, password: str) -> dict[str, str]:
+    _require_e2e_mode()
+    normalized_email = email.strip().casefold()
+    if normalized_email in _TEST_USERS:
+        raise DomainError("Supabase rechazó la creación de la cuenta.", 422)
+    user_id = str(uuid.uuid4())
+    token = f"e2e-created-{uuid.uuid4()}"
+    _TEST_USERS[normalized_email] = (password, token, user_id)
+    return {"auth_user_id": user_id, "email": normalized_email}
+
+
+def update_test_auth_password(auth_user_id: str, password: str) -> None:
+    _require_e2e_mode()
+    for email, (_current_password, token, user_id) in _TEST_USERS.items():
+        if user_id == auth_user_id:
+            _TEST_USERS[email] = (password, token, user_id)
+            return
+    raise DomainError("No se pudo actualizar la contraseña.", 502)
+
+
+def delete_test_auth_user(auth_user_id: str) -> None:
+    _require_e2e_mode()
+    for email, (_password, _token, user_id) in list(_TEST_USERS.items()):
+        if user_id == auth_user_id and email not in {
+            "admin@example.test",
+            "student@example.test",
+            "pending@example.test",
+        }:
+            del _TEST_USERS[email]
+            return
 
 
 @router.post("/token")

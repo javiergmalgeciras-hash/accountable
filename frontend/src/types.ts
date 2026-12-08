@@ -4,6 +4,7 @@ export type Student = {
   phone: string;
   active: boolean;
   groupIds: number[];
+  hasAccount: boolean;
 };
 export type WeeklySchedule = {
   weekday: number;

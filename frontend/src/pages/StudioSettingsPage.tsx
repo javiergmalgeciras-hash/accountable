@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { api } from '../api/client';
+import { policyApi } from '../api/policy';
 
-export function StudioSettingsPage() {
+export function StudioSettingsPage({
+  onOpenCorrections,
+}: {
+  onOpenCorrections?: () => void;
+}) {
   const [noticeHours, setNoticeHours] = useState('24');
   const [recoveryDays, setRecoveryDays] = useState('7');
   const [reason, setReason] = useState('');
@@ -15,7 +19,7 @@ export function StudioSettingsPage() {
     setLoading(true);
     setError('');
     try {
-      const policy = await api.recoveryPolicy();
+      const policy = await policyApi.recoveryPolicy();
       setNoticeHours(String(policy.noticeHours));
       setRecoveryDays(String(policy.recoveryDays));
       setLoaded(true);
@@ -32,7 +36,7 @@ export function StudioSettingsPage() {
 
   useEffect(() => {
     let active = true;
-    void api
+    void policyApi
       .recoveryPolicy()
       .then((policy) => {
         if (!active) return;
@@ -63,7 +67,7 @@ export function StudioSettingsPage() {
     setError('');
     setNotice('');
     try {
-      const policy = await api.updateRecoveryPolicy({
+      const policy = await policyApi.updateRecoveryPolicy({
         noticeHours: Number(noticeHours),
         recoveryDays: Number(recoveryDays),
         reason: reason.trim(),
@@ -90,6 +94,15 @@ export function StudioSettingsPage() {
           <h1>Ajustes del centro</h1>
           <p>Define el preaviso y el plazo para las recuperaciones.</p>
         </div>
+        {onOpenCorrections && (
+          <button
+            className="button secondary"
+            type="button"
+            onClick={onOpenCorrections}
+          >
+            Correcciones administrativas
+          </button>
+        )}
       </header>
       <section
         className="panel settings-panel"

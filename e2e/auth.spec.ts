@@ -63,3 +63,46 @@ test('el primer acceso no puede saltar el cambio de contraseña llamando a la AP
   await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
   await expect(page.getByRole('heading', { name: /Hola,/ })).toBeVisible();
 });
+
+test('la administradora crea una cuenta y el alumno completa el cambio inicial', async ({
+  page,
+}) => {
+  const name = 'Alumna E2E Cuenta';
+  const email = `alumna-${Date.now()}@example.test`;
+  const initialPassword = 'Inicio-sintetico-23!';
+  await signIn(page);
+  await page.getByRole('button', { name: 'Alumnos', exact: true }).click();
+  await page.getByLabel('Nombre', { exact: true }).fill(name);
+  await page.getByLabel('Teléfono', { exact: true }).fill('+34677712345');
+  await page.getByRole('button', { name: 'Crear alumno' }).click();
+
+  const student = page.locator('.student-item').filter({ hasText: name });
+  await expect(student).toContainText('Sin cuenta de acceso');
+  await student.getByRole('button', { name: 'Crear acceso' }).click();
+  await page.getByLabel('Correo electrónico').fill(email);
+  await page.getByLabel('Contraseña inicial').fill(initialPassword);
+  await page.getByRole('button', { name: 'Crear cuenta de acceso' }).click();
+  await expect(page.getByRole('status')).toContainText(
+    'Comunica las credenciales por un medio privado',
+  );
+  await expect(student).toContainText('Cuenta de acceso creada');
+  await expect(
+    student.getByRole('button', { name: 'Crear acceso' }),
+  ).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Abrir menú de usuario' }).click();
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await page.getByLabel('Correo electrónico').fill(email);
+  await page.getByLabel('Contraseña').fill(initialPassword);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Cambia la contraseña inicial' }),
+  ).toBeVisible();
+
+  await page.getByLabel('Nueva contraseña').fill('Actualizada-e2e-42!');
+  await page.getByLabel('Repite la contraseña').fill('Actualizada-e2e-42!');
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
+  await expect(
+    page.getByRole('heading', { name: `Hola, ${name}` }),
+  ).toBeVisible();
+});

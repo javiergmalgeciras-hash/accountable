@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
+import { QuickAbsenceDialog } from '../components/QuickAbsenceDialog';
 import { SessionCard } from '../components/SessionCard';
 import {
   CENTER_TIME_ZONE,
@@ -10,7 +11,7 @@ import {
   shiftDate,
 } from '../domain/dates';
 import { formatSessionInterval } from '../domain/schedules';
-import type { PilatesSession } from '../types';
+import type { PilatesSession, Student } from '../types';
 
 type Props = {
   selectedDate: Date;
@@ -19,6 +20,29 @@ type Props = {
   onViewChange: (view: 'day' | 'week') => void;
   onOpenAbsences: () => void;
 };
+
+function AgendaNotice({ message }: { message: string }) {
+  return message ? (
+    <p className="success-message" role="status">
+      {message}
+    </p>
+  ) : null;
+}
+
+type QuickAbsenceLayerProps = {
+  open: boolean;
+  onClose: () => void;
+  onRegistered: (student: Student) => void;
+};
+
+function QuickAbsenceLayer({
+  open,
+  onClose,
+  onRegistered,
+}: QuickAbsenceLayerProps) {
+  if (!open) return null;
+  return <QuickAbsenceDialog onClose={onClose} onRegistered={onRegistered} />;
+}
 
 export function AgendaPage({
   selectedDate,
@@ -29,6 +53,8 @@ export function AgendaPage({
 }: Props) {
   const [sessions, setSessions] = useState<PilatesSession[]>([]);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [quickAbsenceOpen, setQuickAbsenceOpen] = useState(false);
   const [loadedRange, setLoadedRange] = useState('');
   const start = view === 'week' ? mondayOf(selectedDate) : selectedDate;
   const end = view === 'week' ? shiftDate(start, 6) : selectedDate;
@@ -112,19 +138,6 @@ export function AgendaPage({
     );
   }
 
-  function focusSessions() {
-    const firstSession =
-      document.querySelector<HTMLButtonElement>('.session-summary');
-    if (firstSession) {
-      firstSession.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      firstSession.focus({ preventScroll: true });
-    } else {
-      document
-        .getElementById('sessions-heading')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }
-
   const title =
     view === 'week'
       ? `${formatDay(start, { day: 'numeric', month: 'long' })} – ${formatDay(end, { day: 'numeric', month: 'long', year: 'numeric' })}`
@@ -181,6 +194,7 @@ export function AgendaPage({
           {error}
         </p>
       )}
+      <AgendaNotice message={notice} />
       {view === 'day' ? (
         <>
           <section className="day-overview" aria-label="Resumen de la agenda">
@@ -290,9 +304,9 @@ export function AgendaPage({
                   <button
                     className="button secondary"
                     type="button"
-                    onClick={focusSessions}
+                    onClick={() => setQuickAbsenceOpen(true)}
                   >
-                    Registrar una ausencia
+                    Ausencia rápida
                   </button>
                   <button
                     className="button secondary"
@@ -370,6 +384,14 @@ export function AgendaPage({
           })}
         </section>
       )}
+      <QuickAbsenceLayer
+        open={quickAbsenceOpen}
+        onClose={() => setQuickAbsenceOpen(false)}
+        onRegistered={(student) => {
+          setNotice(`Ausencia registrada para ${student.name}.`);
+          void load();
+        }}
+      />
     </div>
   );
 }

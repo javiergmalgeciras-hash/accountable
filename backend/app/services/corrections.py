@@ -6,7 +6,15 @@ from sqlalchemy.orm import aliased
 
 from backend.app.db_context import Actor
 from backend.app.services.audit import write_event
-from backend.app.services.common import MUTATION_LOCK, DomainError, as_local, now_local
+from backend.app.services.common import (
+    MUTATION_LOCK,
+    DomainError,
+    add_elapsed,
+    as_instant,
+    as_local,
+    now_local,
+    subtract_elapsed,
+)
 from backend.app.services.sessions import occupancy_for_connection
 from backend.app.tables import (
     absences,
@@ -49,7 +57,12 @@ def _register_corrected_absence(
             recovery_policy.c.id == 1
         )
     ).one()
-    if registered_at > starts_at - timedelta(hours=policy.notice_hours):
+    notice_cutoff = subtract_elapsed(
+        session.starts_at, timedelta(hours=policy.notice_hours)
+    )
+    if as_instant(registered_at) >= as_instant(session.starts_at) or (
+        as_instant(registered_at) > as_instant(notice_cutoff)
+    ):
         raise DomainError(
             f"La ausencia de reemplazo requiere {policy.notice_hours} horas de preaviso."
         )
@@ -106,7 +119,7 @@ def _register_corrected_absence(
         "studentId": student_id,
         "sessionId": session_id,
         "entitlementId": entitlement_id,
-        "registeredAt": registered_at.isoformat(),
+        "registeredAt": as_local(registered_at).isoformat(),
         "deadline": expires_on.isoformat(),
     }
 
@@ -319,7 +332,7 @@ def move_recovery(
                 raise DomainError("No se encontró la reserva de recuperación.", 404)
         if booking.status != "confirmed" or booking.entitlement_status != "consumed":
             raise DomainError("La reserva o su derecho ya no se pueden mover.", 409)
-        if as_local(booking.current_starts_at) <= now_local():
+        if as_instant(booking.current_starts_at) <= as_instant(now_local()):
             raise DomainError("Una clase iniciada o completada no se puede mover.", 409)
         if destination_session_id == booking.session_id:
             raise DomainError("Elige una sesión de destino diferente.", 409)
@@ -339,20 +352,26 @@ def move_recovery(
         starts_at = as_local(destination.starts_at)
         original_start = as_local(booking.origin_starts_at)
         original_end = (
-            original_start + timedelta(minutes=booking.origin_duration)
+            add_elapsed(
+                booking.origin_starts_at,
+                timedelta(minutes=booking.origin_duration),
+            )
             if booking.origin_duration is not None
             else None
         )
         if (
             not destination.enabled
             or not destination.group_active
-            or starts_at <= now_local()
+            or as_instant(destination.starts_at) <= as_instant(now_local())
             or destination.class_type != booking.origin_class_type
             or starts_at.date() < original_start.date()
             or starts_at.date() > booking.expires_on
             or (
                 starts_at.date() == original_start.date()
-                and (original_end is None or starts_at <= original_end)
+                and (
+                    original_end is None
+                    or as_instant(destination.starts_at) <= as_instant(original_end)
+                )
             )
         ):
             raise DomainError(

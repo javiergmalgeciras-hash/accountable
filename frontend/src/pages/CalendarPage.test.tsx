@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CalendarPage } from './CalendarPage';
-import type { CalendarDay, Group } from '../types';
+import type { CalendarDay, Group, PilatesSession } from '../types';
 
 const apiMock = vi.hoisted(() => ({
   calendar: vi.fn(),
@@ -101,12 +101,72 @@ describe('periodo del calendario', () => {
     await waitFor(() =>
       expect(apiMock.enableManualSession).toHaveBeenCalledWith(
         group.id,
-        new Date(startsAt).toISOString(),
+        startsAt,
       ),
     );
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Se habilitó una sesión para el día no lectivo.',
     );
+  });
+
+  it.each(['UTC', 'Europe/Madrid'])(
+    'envía la hora civil de Madrid sin cambiarla con TZ del host=%s',
+    async (hostTimeZone) => {
+      vi.stubEnv('TZ', hostTimeZone);
+      try {
+        const user = userEvent.setup();
+        apiMock.groups.mockResolvedValue([group]);
+        render(<CalendarPage />);
+        await screen.findByRole('option', { name: /Grupo de tarde/ });
+        const centerTime = '2027-01-16T18:15';
+        fireEvent.change(screen.getByLabelText('Fecha y hora'), {
+          target: { value: centerTime },
+        });
+
+        await user.click(
+          screen.getByRole('button', { name: 'Habilitar sesión' }),
+        );
+
+        await waitFor(() =>
+          expect(apiMock.enableManualSession).toHaveBeenCalledWith(
+            group.id,
+            centerTime,
+          ),
+        );
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+
+  it('distingue la clase puntual de la recurrencia en un día festivo', async () => {
+    const session: PilatesSession = {
+      id: 88,
+      startsAt: `${selectedDate}T11:00:00+01:00`,
+      durationMinutes: 60,
+      capacity: 8,
+      occupancy: 2,
+      freeSeats: 6,
+      status: 'Disponible',
+      classType: 'group',
+      enabled: true,
+      manual: false,
+      group: { ...group, recurrence: 'Puntual' },
+      students: [],
+      absences: [],
+      recoveries: [],
+      labels: ['Clase puntual'],
+    };
+    apiMock.calendar.mockResolvedValue({
+      days: [holiday],
+      sessions: [session],
+    });
+    render(<CalendarPage />);
+
+    const note = await screen.findByText('Festivo futuro');
+    const card = note.closest('.calendar-day-item');
+    expect(card).toHaveTextContent('Clase puntual');
+    expect(card).toHaveTextContent('11:00–12:00');
   });
 
   it('muestra un error comprensible cuando no se puede guardar un día', async () => {

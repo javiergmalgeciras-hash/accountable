@@ -97,6 +97,153 @@ def test_initial_password_gate_applies_to_direct_api_calls_and_clears_after_auth
     assert unauthenticated_client.get("/api/groups", headers=headers).status_code == 200
 
 
+def test_initial_password_gate_denies_every_business_route_by_role(
+    unauthenticated_client, engine, monkeypatch
+):
+    _insert_account(engine)
+    with engine.begin() as connection:
+        result = connection.execute(
+            insert(students).values(
+                name="Alumna pendiente",
+                normalized_name="alumna pendiente",
+                phone=normalize_phone("612345678"),
+                active=True,
+                created_at=datetime(2026, 11, 17, 12, 0),
+            )
+        )
+        student_id = result.inserted_primary_key[0]
+        connection.execute(
+            insert(application_accounts).values(
+                id="00000000-0000-4000-8000-000000000033",
+                auth_user_id="00000000-0000-4000-8000-000000000034",
+                student_id=student_id,
+                email="pending-student@example.test",
+                role="student",
+                active=True,
+                must_change_password=True,
+                created_at=datetime(2026, 11, 17, 12, 0),
+            )
+        )
+
+    identities = {
+        "pending-admin-token": {
+            "auth_user_id": ADMIN_AUTH_ID,
+            "email": "admin@example.test",
+        },
+        "pending-student-token": {
+            "auth_user_id": "00000000-0000-4000-8000-000000000034",
+            "email": "pending-student@example.test",
+        },
+    }
+    monkeypatch.setattr(accounts, "authenticate_token", identities.__getitem__)
+    group_payload = {
+        "name": "Grupo de prueba",
+        "level": "Inicial",
+        "modality": "Reformer",
+        "weekday": 1,
+        "startTime": "09:00",
+        "recurrence": "Semanal",
+        "capacity": 4,
+        "studentIds": [],
+    }
+    student_payload = {"name": "Nueva alumna", "phone": "612345679", "groupIds": []}
+    admin_calls = [
+        ("GET", "/api/students", None),
+        ("POST", "/api/students", student_payload),
+        ("GET", "/api/students/1", None),
+        ("PUT", "/api/students/1", student_payload),
+        ("DELETE", "/api/students/1", None),
+        ("GET", "/api/students/1/sessions", None),
+        (
+            "POST",
+            "/api/students/1/account",
+            {
+                "email": "new-student@example.test",
+                "initialPassword": "synthetic-password",
+            },
+        ),
+        ("GET", "/api/groups", None),
+        ("POST", "/api/groups", group_payload),
+        ("PUT", "/api/groups/1", group_payload),
+        (
+            "GET",
+            "/api/sessions?start=2026-11-17&end=2026-11-17",
+            None,
+        ),
+        ("GET", "/api/sessions/quick-absence?student_id=1", None),
+        ("GET", "/api/sessions/1", None),
+        ("GET", "/api/absences", None),
+        ("POST", "/api/absences", {"studentId": 1, "sessionId": 1}),
+        ("GET", "/api/absences/1/recoveries", None),
+        ("POST", "/api/recoveries", {"absenceId": 1, "sessionId": 1}),
+        ("GET", "/api/recovery-policy", None),
+        (
+            "PUT",
+            "/api/recovery-policy",
+            {"noticeHours": 24, "recoveryDays": 7, "reason": "Prueba"},
+        ),
+        (
+            "POST",
+            "/api/corrections/absences/1/revoke",
+            {"reason": "Prueba"},
+        ),
+        (
+            "POST",
+            "/api/corrections/recoveries/1/move",
+            {"sessionId": 2, "reason": "Prueba"},
+        ),
+        (
+            "GET",
+            "/api/calendar?start=2026-11-17&end=2026-11-17",
+            None,
+        ),
+        (
+            "PUT",
+            "/api/calendar/days/2026-11-18",
+            {"isNonWorking": True, "note": "Prueba"},
+        ),
+        (
+            "POST",
+            "/api/calendar/manual-sessions",
+            {"groupId": 1, "startsAt": "2026-11-19T10:00:00"},
+        ),
+        ("GET", "/api/admin/search?q=alumna", None),
+        ("GET", "/api/admin/correction-records", None),
+        (
+            "PUT",
+            "/api/admin/students/1/profile",
+            {"name": "Corregida", "phone": "612345678", "reason": "Prueba"},
+        ),
+        ("PUT", "/api/admin/groups/1", {**group_payload, "reason": "Prueba"}),
+        ("GET", "/api/exports/json", None),
+        ("GET", "/api/exports/xlsx", None),
+    ]
+    student_calls = [
+        ("GET", "/api/portal", None),
+        ("POST", "/api/portal/absences", {"sessionId": 1}),
+        ("GET", "/api/portal/absences/1/recoveries", None),
+        (
+            "POST",
+            "/api/portal/recoveries",
+            {"absenceId": 1, "sessionId": 1},
+        ),
+    ]
+
+    for token, calls in (
+        ("pending-admin-token", admin_calls),
+        ("pending-student-token", student_calls),
+    ):
+        headers = {"Authorization": f"Bearer {token}"}
+        for method, path, body in calls:
+            response = unauthenticated_client.request(
+                method, path, headers=headers, json=body
+            )
+            assert response.status_code == 403, (
+                f"{method} {path} permitió el acceso antes del cambio inicial: "
+                f"{response.status_code} {response.text}"
+            )
+
+
 def test_student_role_cannot_use_administrator_routes(
     unauthenticated_client, engine, monkeypatch
 ):
