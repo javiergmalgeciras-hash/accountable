@@ -2,21 +2,18 @@
 
 Este procedimiento se ejecuta una sola vez en un proyecto Supabase de ensayo o en el proyecto aprobado por el centro. No existe registro público ni endpoint de bootstrap.
 
-1. Crea una persona de acceso desde Supabase Auth con el correo de la Administradora. Confirma el correo y entrega una contraseña temporal por un canal seguro.
-2. Un operador autorizado de Supabase verifica en Auth el UUID, el correo y la confirmación del usuario. La conexión de migración se usa únicamente para insertar el vínculo en `application_accounts`; no le concedas acceso a `auth.users` para este paso. No uses la clave `service_role` en el navegador ni guardes credenciales en Git.
-3. En el SQL de ejemplo, sustituye el UUID y correo por los valores verificados del usuario Auth. Genera un ID interno nuevo y único. La cuenta empieza con cambio obligatorio de contraseña:
+1. En Supabase Auth, crea o selecciona la cuenta existente de la Administradora y confirma que el correo está verificado. Si acabas de crearla, entrega la contraseña temporal por un canal seguro.
+2. Un operador autorizado verifica en Auth el UUID, el correo y la confirmación del usuario. No concedas acceso a `auth.users` a la conexión de migración. No uses la clave `service_role` en el navegador ni guardes credenciales en Git.
+3. Desde PowerShell, en la raíz del repositorio, ejecuta el script operador:
 
-```sql
-INSERT INTO public.application_accounts
-    (id, auth_user_id, student_id, email, role, active,
-     must_change_password, created_at)
-VALUES (gen_random_uuid()::text, '<UUID Auth verificado>', NULL,
-        lower('<correo verificado de la Administradora>'),
-        'administrator', true, true, now());
+```powershell
+uv run --no-sync --env-file .env python scripts/bootstrap_admin.py
 ```
 
-4. Comprueba que se insertó exactamente una fila y que su rol es `administrator`, su vínculo de Alumno es `NULL` y `must_change_password` es verdadero. No copies el UUID ni una contraseña a tickets, logs o documentación.
-5. La Administradora inicia sesión, cambia la contraseña temporal y comprueba su acceso a las rutas de administración. La aplicación valida cada token contra Supabase Auth y deriva sus permisos de `application_accounts`.
+`uv` carga `MIGRATION_DATABASE_URL` del archivo local sin mostrarlo ni pasarlo como argumento. El script pide el UUID y el correo con entrada oculta, comprueba que la conexión sea `pilates_migrator`, que la base esté en `0007_verified_request_identity`, que ese rol sea dueño de `application_accounts`, que no tenga `USAGE` en `auth` y que pueda insertar. Inserta el vínculo dentro de una transacción con rol `administrator`, `student_id = NULL`, `active = true` y cambio inicial de contraseña obligatorio. Si ya existe el vínculo correcto no cambia datos; si encuentra un conflicto, no confirma la transacción.
+
+4. El script verifica el registro antes de confirmar la transacción. No copies el UUID ni el correo a tickets, logs o documentación.
+5. La Administradora inicia sesión, cambia la contraseña inicial y comprueba su acceso a las rutas de administración. La aplicación valida cada token contra Supabase Auth y deriva sus permisos de `application_accounts`.
 
 El LOGIN `pilates_migrator` no necesita `USAGE` en el esquema `auth` ni `EXECUTE` sobre `auth.uid()`: las funciones de autorización usan los claims verificados que FastAPI fija por transacción. No cambies la propiedad de esquemas administrados de Supabase para aprovisionar la cuenta.
 

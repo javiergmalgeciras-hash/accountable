@@ -23,7 +23,13 @@ _TEST_USERS = {
         "e2e-pending-token",
         "00000000-0000-4000-8000-000000000103",
     ),
+    "pending-admin@example.test": (
+        "pending-admin-test-password",
+        "e2e-pending-admin-token",
+        "00000000-0000-4000-8000-000000000104",
+    ),
 }
+_REFRESH_USERS: dict[str, str] = {}
 
 
 def _require_e2e_mode() -> None:
@@ -68,7 +74,8 @@ def update_test_auth_password(auth_user_id: str, password: str) -> None:
     _require_e2e_mode()
     for email, (_current_password, token, user_id) in _TEST_USERS.items():
         if user_id == auth_user_id:
-            _TEST_USERS[email] = (password, token, user_id)
+            _REFRESH_USERS[f"refresh-{token}"] = email
+            _TEST_USERS[email] = (password, f"e2e-updated-{uuid.uuid4()}", user_id)
             return
     raise DomainError("No se pudo actualizar la contraseña.", 502)
 
@@ -80,8 +87,12 @@ def delete_test_auth_user(auth_user_id: str) -> None:
             "admin@example.test",
             "student@example.test",
             "pending@example.test",
+            "pending-admin@example.test",
         }:
             del _TEST_USERS[email]
+            for refresh_token, refresh_email in list(_REFRESH_USERS.items()):
+                if refresh_email == email:
+                    del _REFRESH_USERS[refresh_token]
             return
 
 
@@ -98,17 +109,19 @@ async def issue_test_session(request: Request) -> dict[str, object]:
         token = user[1]
     elif grant_type == "refresh_token":
         refresh_token = payload.get("refresh_token")
-        user_match = next(
-            (
-                (email, user)
-                for email, user in _TEST_USERS.items()
-                if refresh_token == f"refresh-{user[1]}"
-            ),
-            None,
-        )
-        if user_match is None:
+        email = _REFRESH_USERS.pop(str(refresh_token), None)
+        if email is None:
+            email = next(
+                (
+                    user_email
+                    for user_email, user in _TEST_USERS.items()
+                    if refresh_token == f"refresh-{user[1]}"
+                ),
+                None,
+            )
+        if email is None or email not in _TEST_USERS:
             raise HTTPException(status_code=400, detail="Refresh token inválido")
-        email, user = user_match
+        user = _TEST_USERS[email]
         token = user[1]
     else:
         raise HTTPException(status_code=400, detail="Grant no admitido")

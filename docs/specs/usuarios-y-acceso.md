@@ -18,6 +18,7 @@ La aplicación tiene exactamente dos roles autenticados: **Administradora** y **
 - La lista de alumnos indica si cada ficha tiene una cuenta activa y permite crear el acceso únicamente cuando falta. La contraseña inicial se borra del formulario al enviar y la interfaz recuerda comunicar las credenciales por un medio privado.
 - Las contraseñas no se guardan en tablas de negocio ni se exponen en registros de aplicación o respuestas de la API. La recuperación automática de contraseña está fuera de este cambio.
 - El backend aplica el cambio obligatorio de contraseña a todas las rutas de negocio. Mientras esté pendiente, solo permite completar el cambio inicial y cerrar sesión; ocultar páginas en el frontend no sustituye esta regla.
+- Después del cambio inicial, el navegador renueva la sesión de Supabase y vuelve a validarla con el backend antes de abrir áreas de negocio. Si la sesión anterior ya no es renovable, inicia sesión con la nueva contraseña; si no puede establecer una sesión válida, cierra el acceso.
 - El rol y el estado de la cuenta se asignan y modifican en el servidor, no desde campos de petición ni metadata editable del usuario. La primera cuenta Administradora se aprovisiona manualmente mediante un procedimiento operador seguro.
 - Después de restaurar datos de negocio, las cuentas quedan desactivadas y sin UUID Auth. El estado incluido en el export sirve solo como referencia de revisión: no autoriza una cuenta por sí solo. La primera Administradora se aprovisiona manualmente; después, puede crear y vincular una cuenta Auth nueva con un registro de alumno existente, verificando el identificador estable y el correo. El backend controla rol/estado, la cuenta permanece inactiva hasta terminar y aprobar el vínculo y requiere cambio de contraseña inicial. La recreación de Auth no cambia los identificadores de alumno, cuenta ni auditoría.
 
@@ -34,7 +35,7 @@ La aplicación tiene exactamente dos roles autenticados: **Administradora** y **
 ## Criterios de aceptación
 
 - Las cuentas autenticadas tienen uno de los dos roles permitidos; no existe registro público.
-- Solo una administradora puede crear o volver a vincular cuentas de alumnos. La contraseña inicial se cambia al primer acceso y nunca aparece en tablas de negocio, registros o respuestas API; la API deniega llamadas directas a rutas ordinarias mientras el cambio siga pendiente.
+- Solo una administradora puede crear o volver a vincular cuentas de alumnos. La contraseña inicial se cambia al primer acceso y nunca aparece en tablas de negocio, registros o respuestas API; la API deniega llamadas directas a rutas ordinarias mientras el cambio siga pendiente. Tras el cambio, se renueva y valida la sesión antes de permitir el acceso de negocio.
 - Las cuentas de alumno quedan vinculadas por un identificador interno inmutable, y cada correo autenticado es único.
 - El identificador de cuenta, las relaciones y la auditoría se conservan al recrear un usuario Auth; su nuevo UUID se vincula en el servidor y no habilita acceso antes de verificarse.
 - Dar de baja a un alumno bloquea sus nuevas solicitudes protegidas incluso si conserva una sesión activa, y conserva el registro y las referencias históricas.

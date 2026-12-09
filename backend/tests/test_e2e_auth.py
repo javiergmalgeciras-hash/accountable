@@ -37,9 +37,22 @@ def test_e2e_auth_mode_uses_only_synthetic_auth_values(test_auth_client, monkeyp
     assert accounts.authenticate_token(token) == created
     accounts.update_auth_password(created["auth_user_id"], "new-test-password")
     assert _TEST_USERS[email][0] == "new-test-password"
-    accounts.delete_auth_user(created["auth_user_id"])
+    refreshed_token = _TEST_USERS[email][1]
+    assert refreshed_token != token
     with pytest.raises(DomainError, match="sesi"):
         accounts.authenticate_token(token)
+    assert accounts.authenticate_token(refreshed_token) == created
+
+    refresh_response = test_auth_client.post(
+        "/auth/v1/token?grant_type=refresh_token",
+        json={"refresh_token": f"refresh-{token}"},
+    )
+    assert refresh_response.status_code == 200
+    assert refresh_response.json()["access_token"] == refreshed_token
+
+    accounts.delete_auth_user(created["auth_user_id"])
+    with pytest.raises(DomainError, match="sesi"):
+        accounts.authenticate_token(refreshed_token)
     accounts.ban_auth_user("synthetic-id")
     accounts.sign_out_token("e2e-admin-token")
     monkeypatch.delenv("PILATES_E2E_AUTH")

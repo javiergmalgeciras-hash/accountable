@@ -30,6 +30,14 @@ _ACCOUNTS = (
         "role": "student",
         "must_change_password": True,
     },
+    {
+        "id": "00000000-0000-4000-8000-000000000204",
+        "auth_user_id": "00000000-0000-4000-8000-000000000104",
+        "student_id": None,
+        "email": "pending-admin@example.test",
+        "role": "administrator",
+        "must_change_password": True,
+    },
 )
 
 

@@ -1,6 +1,13 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAccessToken, setAccessToken } from './session';
+import type { BrowserSession } from './supabase';
 
 const mocks = vi.hoisted(() => ({
   authSession: vi.fn(),
@@ -9,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   loadPublicConfig: vi.fn(),
   createSupabaseClient: vi.fn(),
   getCurrentSession: vi.fn(),
+  refreshSupabaseSession: vi.fn(),
   signInWithPassword: vi.fn(),
   signOutSupabase: vi.fn(),
   subscribeToAuthChanges: vi.fn(),
@@ -19,6 +27,7 @@ vi.mock('./supabase', () => ({
   loadPublicConfig: mocks.loadPublicConfig,
   createSupabaseClient: mocks.createSupabaseClient,
   getCurrentSession: mocks.getCurrentSession,
+  refreshSupabaseSession: mocks.refreshSupabaseSession,
   signInWithPassword: mocks.signInWithPassword,
   signOutSupabase: mocks.signOutSupabase,
   subscribeToAuthChanges: mocks.subscribeToAuthChanges,
@@ -43,6 +52,8 @@ const session = {
   },
 };
 const client = {};
+let authChangeCallback:
+  ((event: string, session: BrowserSession | null) => void) | undefined;
 
 function Harness() {
   const auth = useAuth();
@@ -63,7 +74,11 @@ function Harness() {
         Entrar
       </button>
       <button onClick={() => void auth.signOut()}>Salir</button>
-      <button onClick={() => void auth.changeInitialPassword('nueva-clave')}>
+      <button
+        onClick={() =>
+          void auth.changeInitialPassword('nueva-clave').catch(() => undefined)
+        }
+      >
         Cambiar clave
       </button>
     </div>
@@ -91,9 +106,16 @@ describe('AuthProvider', () => {
     });
     mocks.createSupabaseClient.mockReset().mockReturnValue(client);
     mocks.getCurrentSession.mockReset().mockResolvedValue(null);
+    mocks.refreshSupabaseSession.mockReset().mockResolvedValue(session);
     mocks.signInWithPassword.mockReset().mockResolvedValue(session);
     mocks.signOutSupabase.mockReset().mockResolvedValue(undefined);
-    mocks.subscribeToAuthChanges.mockReset().mockReturnValue(vi.fn());
+    authChangeCallback = undefined;
+    mocks.subscribeToAuthChanges
+      .mockReset()
+      .mockImplementation((_client, callback) => {
+        authChangeCallback = callback;
+        return vi.fn();
+      });
   });
 
   afterEach(() => {
@@ -163,12 +185,23 @@ describe('AuthProvider', () => {
     expect(getAccessToken()).toBeNull();
   });
 
-  it('solo quita el bloqueo inicial tras confirmar el cambio en la API', async () => {
-    mocks.authSession.mockResolvedValue({
-      email: 'ana@example.test',
-      role: 'student',
-      studentId: 7,
-      mustChangePassword: true,
+  it('refresca y vuelve a validar la sesión tras cambiar la contraseña inicial', async () => {
+    mocks.authSession
+      .mockResolvedValueOnce({
+        email: 'ana@example.test',
+        role: 'student',
+        studentId: 7,
+        mustChangePassword: true,
+      })
+      .mockResolvedValueOnce({
+        email: 'ana@example.test',
+        role: 'student',
+        studentId: 7,
+        mustChangePassword: false,
+      });
+    mocks.refreshSupabaseSession.mockResolvedValue({
+      ...session,
+      access_token: 'refreshed-access-test',
     });
     mount();
     await screen.findByText('signedOut');
@@ -176,10 +209,88 @@ describe('AuthProvider', () => {
     await screen.findByText('cambio pendiente');
     fireEvent.click(screen.getByRole('button', { name: 'Cambiar clave' }));
 
-    await waitFor(() =>
-      expect(mocks.changeInitialPassword).toHaveBeenCalledWith('nueva-clave'),
+    expect(await screen.findByText('normal')).toBeInTheDocument();
+    expect(mocks.changeInitialPassword).toHaveBeenCalledWith('nueva-clave');
+    expect(mocks.refreshSupabaseSession).toHaveBeenCalledWith(client);
+    expect(mocks.authSession).toHaveBeenCalledTimes(2);
+    expect(getAccessToken()).toBe('refreshed-access-test');
+  });
+
+  it('reautentica con la nueva contraseña si Supabase ya invalidó el refresh token', async () => {
+    mocks.authSession
+      .mockResolvedValueOnce({
+        email: 'ana@example.test',
+        role: 'student',
+        studentId: 7,
+        mustChangePassword: true,
+      })
+      .mockResolvedValueOnce({
+        email: 'ana@example.test',
+        role: 'student',
+        studentId: 7,
+        mustChangePassword: false,
+      });
+    mocks.refreshSupabaseSession.mockRejectedValue(
+      new Error('refresh expired'),
     );
-    expect(screen.getByText('normal')).toBeInTheDocument();
+    mocks.signInWithPassword
+      .mockResolvedValueOnce(session)
+      .mockResolvedValueOnce({ ...session, access_token: 'fresh-login-token' });
+    mount();
+    await screen.findByText('signedOut');
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    await screen.findByText('cambio pendiente');
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar clave' }));
+
+    expect(await screen.findByText('normal')).toBeInTheDocument();
+    expect(mocks.signInWithPassword).toHaveBeenNthCalledWith(
+      2,
+      client,
+      'ana@example.test',
+      'nueva-clave',
+    );
+    expect(getAccessToken()).toBe('fresh-login-token');
+  });
+
+  it('usa el token renovado notificado por Supabase para solicitudes posteriores', async () => {
+    mocks.getCurrentSession.mockResolvedValue(session);
+    mocks.authSession.mockResolvedValue({
+      email: 'ana@example.test',
+      role: 'student',
+      studentId: 7,
+      mustChangePassword: false,
+    });
+    mount();
+
+    await screen.findByText('student');
+    act(() => {
+      authChangeCallback?.('TOKEN_REFRESHED', {
+        ...session,
+        access_token: 'auto-refreshed-access-test',
+      } as BrowserSession);
+    });
+    expect(getAccessToken()).toBe('auto-refreshed-access-test');
+  });
+
+  it('mantiene el bloqueo inicial si el servidor rechaza el cambio', async () => {
+    mocks.authSession.mockResolvedValue({
+      email: 'ana@example.test',
+      role: 'student',
+      studentId: 7,
+      mustChangePassword: true,
+    });
+    mocks.changeInitialPassword.mockRejectedValue(
+      new Error('cambio rechazado'),
+    );
+    mount();
+    await screen.findByText('signedOut');
+    fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    await screen.findByText('cambio pendiente');
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar clave' }));
+
+    await waitFor(() => expect(mocks.changeInitialPassword).toHaveBeenCalled());
+    expect(screen.getByText('cambio pendiente')).toBeInTheDocument();
+    expect(mocks.refreshSupabaseSession).not.toHaveBeenCalled();
   });
 
   it('restaura mediante el SDK una sesión de la pestaña y la valida en FastAPI', async () => {

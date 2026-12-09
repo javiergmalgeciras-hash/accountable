@@ -1923,7 +1923,7 @@ a {
 @media (max-width: 760px) {
   .app-shell {
     display: block;
-    padding-bottom: 70px;
+    padding-bottom: 120px;
   }
   .sidebar {
     display: none;

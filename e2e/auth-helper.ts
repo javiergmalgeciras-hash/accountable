@@ -13,6 +13,10 @@ export const E2E_USERS = {
     email: 'pending@example.test',
     password: 'pending-test-password',
   },
+  pendingAdministrator: {
+    email: 'pending-admin@example.test',
+    password: 'pending-admin-test-password',
+  },
 };
 
 export async function signIn(
@@ -27,7 +31,10 @@ export async function signIn(
     await expect(
       page.getByRole('navigation', { name: 'Navegación principal' }),
     ).toBeVisible();
-  } else if (credentials.email === E2E_USERS.pendingStudent.email) {
+  } else if (
+    credentials.email === E2E_USERS.pendingStudent.email ||
+    credentials.email === E2E_USERS.pendingAdministrator.email
+  ) {
     await expect(
       page.getByRole('heading', { name: 'Cambia la contraseña inicial' }),
     ).toBeVisible();

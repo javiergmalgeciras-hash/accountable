@@ -3,6 +3,7 @@ import {
   createSupabaseClient,
   getCurrentSession,
   loadPublicConfig,
+  refreshSupabaseSession,
   signInWithPassword,
   signOutSupabase,
   SUPABASE_STORAGE_KEY,
@@ -104,6 +105,22 @@ describe('cliente oficial de Supabase Auth', () => {
       access_token: 'access-test',
       refresh_token: 'refresh-test',
     });
+  });
+
+  it('renueva la sesión mediante el SDK oficial de Supabase', async () => {
+    const refreshed = authPayload({ access_token: 'refreshed-access-test' });
+    const refreshSession = vi.fn().mockResolvedValue({
+      data: { session: refreshed },
+      error: null,
+    });
+    const instance = {
+      auth: { refreshSession },
+    } as unknown as BrowserAuthClient;
+
+    await expect(refreshSupabaseSession(instance)).resolves.toMatchObject({
+      access_token: 'refreshed-access-test',
+    });
+    expect(refreshSession).toHaveBeenCalledOnce();
   });
 
   it('traduce credenciales inválidas y errores de conexión', async () => {

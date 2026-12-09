@@ -1,5 +1,22 @@
 # Estado del proyecto
 
+## Validación de sesión y revisión responsive — 2026-12-09
+
+- **Causa corregida:** después del cambio inicial de contraseña, el frontend quitaba el bloqueo local pero conservaba el bearer token previo. Supabase puede invalidar esa sesión tras cambiar la contraseña, y la siguiente petición protegida volvía a validar un token obsoleto. Ahora el navegador renueva la sesión; si el refresh ya no sirve, inicia sesión con la nueva contraseña, establece el token y valida de nuevo la sesión con FastAPI. Ante cualquier fallo, cierra la sesión y bloquea el acceso.
+- **Regresiones:** Vitest cubre refresh, reautenticación de respaldo, aceptación del token `TOKEN_REFRESHED` y fallo cerrado. La autenticación sintética invalida el token anterior tras cambiar la clave. Playwright cubre cambio inicial y acceso a Alumnos después de renovar, cierre de sesión, rechazo de acceso API directo y aislamiento entre dos alumnos.
+- **Corrección responsive:** se aumentó a 120 px el espacio inferior del shell de administración móvil para que la navegación fija de dos filas (unos 107 px) no tape el final del contenido.
+- **`npm.cmd run check`:** las 10 comprobaciones pasaron. Vitest: 119/119, 87,23 % de cobertura de líneas. pytest: 126 pasadas, 14 PostgreSQL omitidas por falta de `PILATES_TEST_POSTGRES_URL`, 84,36 % de cobertura backend. Playwright: 20/20. Prettier, ESLint, Ruff, TypeScript, `ty`, hooks Codex y Gitleaks terminaron correctamente; Gitleaks no encontró secretos. Se observaron avisos no bloqueantes: Gitleaks no pudo leer un `.pytest_cache` antiguo, Vite señaló un bundle >500 kB y pytest emitió avisos deprecados de dependencias.
+- **Revisión local:** las vistas autenticadas se abrieron con Administradora y Alumno sintéticos en SQLite aislada, a 1440 × 900 y 390 × 844. Se capturaron Agenda (día y semana), Alumnos, Grupos y horarios, Ausencias y recuperaciones, Calendario, Ajustes, Correcciones administrativas, Copias, portal del Alumno y acceso. Las 23 capturas de esta revisión están en `.playwright-mcp/` con prefijo `ui-20261209-`. La inspección directa confirmó la identidad azul, contenido dentro del ancho móvil y datos del propio Alumno; no se reprodujo recorte del título de Copias. El único error de consola observado fue `GET /favicon.ico` con HTTP 404.
+- **Informe del subagente `ui-check`:** no pudo revisar las páginas ni emitir hallazgos visuales; informó que su navegador estaba ocupado y no logró abrir las imágenes locales. El agente principal inspeccionó las capturas manualmente. No se conectó ni modificó Supabase, y no se cambió la base de datos real.
+- **Pendiente:** ejecutar las 14 pruebas PostgreSQL contra una instancia efímera cuando esté disponible `PILATES_TEST_POSTGRES_URL`. El 404 del favicon no bloquea autenticación ni navegación y no se modificó dentro de este alcance. El servidor API local no volvió a iniciar después del check (código 1, sin error concluyente en la salida); no se reintentó. Por eso las capturas móviles reflejan la vista anterior al ajuste de 120 px y queda pendiente capturar el final del scroll con la barra ya despejada. El código ajustado sí pasó compilación, lint y las 20 pruebas E2E.
+- **Tiempo transcurrido:** aproximadamente 9 horas de pared, incluida la interrupción del daemon y la reanudación del 2026-12-09. No se crearon commits.
+
+## Script de bootstrap de la Administradora — 2026-12-08
+
+- Se añadió `scripts/bootstrap_admin.py` para vincular un usuario Auth ya verificado usando `MIGRATION_DATABASE_URL`; el proceso no muestra URL, UUID ni correo. Comprueba rol, revisión Alembic, propietario y privilegios esperados, rechaza conflictos y usa una transacción para insertar una cuenta Administradora activa con cambio de contraseña inicial obligatorio.
+- El runbook indica el comando PowerShell `uv run --no-sync --env-file .env python scripts/bootstrap_admin.py`. La operación no se ejecutó y no se accedió a Supabase.
+- **Validación:** `ast.parse` confirmó sintaxis Python correcta y Ruff pasó para el script.
+
 ## Compatibilidad con el esquema Auth administrado — 2026-12-08
 
 - Se añadió la migración hacia delante `0007_verified_request_identity`; las revisiones `0005` y `0006` quedan intactas para conservar la historia de entornos persistentes. Tras actualizar, las cuatro funciones de autorización usan `public.app_verified_auth_user_id()` en lugar de `auth.uid()`.

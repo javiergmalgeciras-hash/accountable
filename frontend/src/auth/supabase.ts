@@ -69,6 +69,19 @@ export async function getCurrentSession(
   return data.session;
 }
 
+export async function refreshSupabaseSession(
+  client: BrowserAuthClient,
+): Promise<BrowserSession> {
+  const { data, error } = await client.auth.refreshSession();
+  if (error) throw authError(error);
+  if (!data.session) {
+    throw new Error(
+      'El servicio de autenticación devolvió una sesión incompleta.',
+    );
+  }
+  return data.session;
+}
+
 export async function signInWithPassword(
   client: BrowserAuthClient,
   email: string,

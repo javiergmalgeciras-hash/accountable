@@ -64,6 +64,35 @@ test('el primer acceso no puede saltar el cambio de contraseña llamando a la AP
   await expect(page.getByRole('heading', { name: /Hola,/ })).toBeVisible();
 });
 
+test('la administradora renueva y valida la sesión tras cambiar la contraseña inicial', async ({
+  page,
+}) => {
+  await signIn(page, E2E_USERS.pendingAdministrator);
+  await page.getByLabel('Nueva contraseña').fill('Clave-admin-renovada-42!');
+  await page.getByLabel('Repite la contraseña').fill('Clave-admin-renovada-42!');
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
+
+  await expect(
+    page.getByRole('navigation', { name: 'Navegación principal' }),
+  ).toBeVisible();
+  const headers = await bearerHeaders(page);
+  const sessionResponse = await page.request.get('/api/auth/session', {
+    headers,
+  });
+  expect(sessionResponse.status()).toBe(200);
+  expect(await sessionResponse.json()).toMatchObject({
+    role: 'administrator',
+    mustChangePassword: false,
+  });
+
+  await page.getByRole('button', { name: 'Alumnos', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Alumnos', exact: true }),
+  ).toBeVisible();
+  const studentsResponse = await page.request.get('/api/students', { headers });
+  expect(studentsResponse.status()).toBe(200);
+});
+
 test('la administradora crea una cuenta y el alumno completa el cambio inicial', async ({
   page,
 }) => {

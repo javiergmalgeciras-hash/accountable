@@ -14,6 +14,7 @@ import {
   createSupabaseClient,
   getCurrentSession,
   loadPublicConfig,
+  refreshSupabaseSession,
   signInWithPassword,
   signOutSupabase,
   subscribeToAuthChanges,
@@ -147,12 +148,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [clearSession]);
 
-  const changeInitialPassword = useCallback(async (password: string) => {
-    await api.changeInitialPassword(password);
-    setActor((current) =>
-      current ? { ...current, mustChangePassword: false } : current,
-    );
-  }, []);
+  const changeInitialPassword = useCallback(
+    async (password: string) => {
+      const currentActor = actor;
+      if (!currentActor) {
+        throw new Error('Inicia sesión para continuar.');
+      }
+
+      await api.changeInitialPassword(password);
+      const client = clientRef.current ?? (await ensureClient());
+
+      try {
+        let nextSession: BrowserSession;
+        try {
+          nextSession = await refreshSupabaseSession(client);
+        } catch {
+          nextSession = await signInWithPassword(
+            client,
+            currentActor.email,
+            password,
+          );
+        }
+        await acceptSession(nextSession);
+      } catch (cause) {
+        await signOutSupabase(client).catch(() => undefined);
+        clearSession();
+        throw cause;
+      }
+    },
+    [acceptSession, actor, clearSession, ensureClient],
+  );
 
   const value = useMemo(
     () => ({ status, actor, signIn, signOut, changeInitialPassword }),
