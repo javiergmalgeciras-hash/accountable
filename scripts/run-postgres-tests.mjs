@@ -61,6 +61,7 @@ const result = spawnSync(
     '-q',
     'backend/tests/test_postgres_support.py',
     'backend/tests/test_postgres_integration.py',
+    'backend/tests/test_privileged_function_security_postgres.py',
     'backend/tests/test_startup_migrations.py',
     'backend/tests/test_student_account_status_postgres.py',
   ],

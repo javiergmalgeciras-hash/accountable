@@ -10,7 +10,7 @@ Este procedimiento se ejecuta una sola vez en un proyecto Supabase de ensayo o e
 uv run --no-sync --env-file .env python scripts/bootstrap_admin.py
 ```
 
-`uv` carga `MIGRATION_DATABASE_URL` del archivo local sin mostrarlo ni pasarlo como argumento. El script pide el UUID y el correo con entrada oculta, comprueba que la conexión sea `pilates_migrator`, que la base esté en `0007_verified_request_identity`, que ese rol sea dueño de `application_accounts`, que no tenga `USAGE` en `auth` y que pueda insertar. Inserta el vínculo dentro de una transacción con rol `administrator`, `student_id = NULL`, `active = true` y cambio inicial de contraseña obligatorio. Si ya existe el vínculo correcto no cambia datos; si encuentra un conflicto, no confirma la transacción.
+`uv` carga `MIGRATION_DATABASE_URL` del archivo local sin mostrarlo ni pasarlo como argumento. El script pide el UUID y el correo con entrada oculta, comprueba que la conexión sea `pilates_migrator`, que la base esté en `0008_alembic_version_rls`, que ese rol sea dueño de `application_accounts`, que no tenga `USAGE` en `auth` y que pueda insertar. Inserta el vínculo dentro de una transacción con rol `administrator`, `student_id = NULL`, `active = true` y cambio inicial de contraseña obligatorio. Si ya existe el vínculo correcto no cambia datos; si encuentra un conflicto, no confirma la transacción.
 
 4. El script verifica el registro antes de confirmar la transacción. No copies el UUID ni el correo a tickets, logs o documentación.
 5. La Administradora inicia sesión, cambia la contraseña inicial y comprueba su acceso a las rutas de administración. La aplicación valida cada token contra Supabase Auth y deriva sus permisos de `application_accounts`.

@@ -12,7 +12,7 @@ from sqlalchemy.engine import URL, Connection, make_url
 from sqlalchemy.exc import SQLAlchemyError
 
 _MIGRATOR_ROLE = "pilates_migrator"
-_REQUIRED_REVISION = "0007_verified_request_identity"
+_REQUIRED_REVISION = "0008_alembic_version_rls"
 
 
 class BootstrapError(RuntimeError):
@@ -53,7 +53,7 @@ def _validate_connection(connection: Connection) -> None:
         text("SELECT version_num FROM public.alembic_version")
     ).scalar_one_or_none()
     if revision != _REQUIRED_REVISION:
-        raise BootstrapError("La base no está en la revisión 0007 requerida.")
+        raise BootstrapError("La base no está en la revisión 0008 requerida.")
 
     table_owner = connection.execute(
         text(

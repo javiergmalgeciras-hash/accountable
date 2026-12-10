@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 
 from backend.app import database
 from backend.app.main import app
@@ -72,14 +72,67 @@ def test_migrations_upgrade_a_fresh_postgres_database_to_head(
     engine = create_engine(postgres_clean.admin_url)
     try:
         with engine.connect() as connection:
-            assert (
-                connection.execute(
-                    text("SELECT version_num FROM public.alembic_version")
-                ).scalar_one()
-                == "0007_verified_request_identity"
-            )
+            state = connection.execute(
+                text(
+                    """
+                    SELECT version_num, c.relrowsecurity, c.relforcerowsecurity,
+                           pg_get_userbyid(c.relowner) AS owner,
+                           has_table_privilege('pilates_migrator', c.oid, 'SELECT')
+                               AS migrator_can_read,
+                           has_table_privilege('pilates_migrator', c.oid, 'UPDATE')
+                               AS migrator_can_update,
+                           has_table_privilege('anon', c.oid, 'SELECT') AS anon_can_read,
+                           has_table_privilege('authenticated', c.oid, 'SELECT')
+                               AS authenticated_can_read,
+                           has_table_privilege('pilates_app', c.oid, 'SELECT')
+                               AS app_can_read
+                    FROM public.alembic_version AS v
+                    JOIN pg_catalog.pg_class AS c
+                      ON c.oid = 'public.alembic_version'::regclass
+                    """
+                )
+            ).one()
+
+        assert state.version_num == "0008_alembic_version_rls"
+        assert state.relrowsecurity is True
+        assert state.relforcerowsecurity is False
+        assert state.owner == "pilates_migrator"
+        assert state.migrator_can_read is True
+        assert state.migrator_can_update is True
+        assert state.anon_can_read is False
+        assert state.authenticated_can_read is False
+        assert state.app_can_read is False
     finally:
         engine.dispose()
+
+    migration_engine = create_engine(postgres_clean.migration_url)
+    try:
+        with migration_engine.connect() as connection, connection.begin():
+            assert (
+                connection.execute(text("SELECT current_user")).scalar_one()
+                == "pilates_migrator"
+            )
+            connection.execute(
+                text("UPDATE public.alembic_version SET version_num = version_num")
+            )
+    finally:
+        migration_engine.dispose()
+
+    app_engine = create_engine(postgres_clean.app_url)
+    try:
+        with app_engine.connect() as connection:
+            transaction = connection.begin()
+            connection.exec_driver_sql("SET LOCAL ROLE authenticated")
+            try:
+                with pytest.raises(DBAPIError) as error:
+                    connection.execute(
+                        text("SELECT version_num FROM public.alembic_version")
+                    )
+            finally:
+                transaction.rollback()
+        assert getattr(error.value.orig, "sqlstate", None) == "42501"
+    finally:
+        app_engine.dispose()
 
 
 def test_simultaneous_startups_serialize_migrations_with_advisory_lock(
@@ -128,7 +181,7 @@ def test_simultaneous_startups_serialize_migrations_with_advisory_lock(
                 connection.execute(
                     text("SELECT version_num FROM public.alembic_version")
                 ).scalar_one()
-                == "0007_verified_request_identity"
+                == "0008_alembic_version_rls"
             )
     finally:
         engine.dispose()
