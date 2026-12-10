@@ -1,5 +1,16 @@
 # Estado del proyecto
 
+## Deploy — Review findings and next steps
+
+Los seis hallazgos de la revisión de `multi-user` siguen pendientes. No se han aplicado correcciones.
+
+1. **Pendiente · Alto — La restauración PostgreSQL falla desde el CLI.** `scripts/restore_business_backup.py` usa el motor de aplicación, que exige identidad autenticada y cambia al rol `authenticated`; el comando operador no establece ese contexto ni conserva el rol migrador. **Remediación propuesta:** ejecutar la restauración mediante una conexión operadora con el rol de migración, separada del motor de consultas de la aplicación.
+2. **Pendiente · Alto — El desarrollo local sin Supabase no permite iniciar sesión.** `npm run dev` no configura autenticación local sintética; sin variables de Supabase, `/api/auth/config` devuelve 503 y bloquea la aplicación SQLite. **Remediación propuesta:** habilitar un flujo local de autenticación y cuentas sintéticas para `npm run dev`, aislado del modo compartido y de producción.
+3. **Pendiente · Medio — La migración no conserva la funcionalidad de ausencias y reservas históricas.** La revisión crea derechos vacíos y deja las reservas previas sin vínculo a un derecho. **Aplazamiento propuesto:** la migración de datos históricos queda fuera del alcance acordado. Mantener el hallazgo pendiente y tratarlo en un cambio con alcance aprobado que defina cómo preservar registros y relaciones sin crear derechos no autorizados.
+4. **Pendiente · Medio — Volver a avisar una ausencia revocada termina en HTTP 500.** La comprobación busca solo ausencias aceptadas, pero la restricción única también incluye las revocadas; la inserción produce un `IntegrityError` sin manejar. **Remediación propuesta:** definir el comportamiento permitido para volver a registrar una ausencia revocada y alinear la validación y la restricción de unicidad para conservar el historial y evitar el error 500.
+5. **Pendiente · Medio — `seed` y `empty` fallan si hay cuentas de alumno.** El vaciado elimina alumnos sin tratar las cuentas vinculadas, y la clave foránea impide borrarlos. **Remediación propuesta:** contemplar cuentas y referencias de auditoría en el orden de borrado de los comandos locales confirmados.
+6. **Pendiente · Medio — Las ediciones habituales pueden eludir la auditoría.** Las rutas normales de alumnos y grupos modifican campos también cubiertos por las correcciones auditadas, sin actor, motivo ni evento. **Remediación propuesta:** aplicar la auditoría atómica a todas las vías que cambien esos campos o restringir las rutas ordinarias para que no permitan omitirla.
+
 ## Endurecimiento tras la revisión de seguridad de Supabase — 2026-12-10
 
 - **Alembic:** la revisión `0008_alembic_version_rls` activa RLS en `public.alembic_version` solo en PostgreSQL. No usa `FORCE`, no crea policies ni grants y es hacia delante. `pilates_migrator` conserva lectura y escritura por ser propietario; se actualizó el control de revisión del bootstrap y su runbook. La base Supabase viva no se modificó: allí la tabla sigue pendiente de esta migración; la revisión previa confirmó que los roles de aplicación no tenían grants efectivos sobre ella.
