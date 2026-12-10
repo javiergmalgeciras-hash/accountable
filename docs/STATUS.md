@@ -503,3 +503,9 @@ Verificación: `npm.cmd test` terminó con código 0. Vitest pasó 18/18 pruebas
 - Tres ejecuciones consecutivas de `npm.cmd run check:quick` pasaron 9/9. Cada una pasó Vitest 43/43 y pytest 30/30 con 87,19 % de cobertura. Las tres usaron directorios temporales únicos; no hubo errores de permisos de pytest. La huella del `.coverage` preexistente no cambió y no quedaron directorios `pytest-run-*` tras las ejecuciones.
 - Se invocó el handler configurado de `Stop` con `stop_hook_active: false`; el flujo real de Windows (`cmd.exe` → `npm.cmd run check:quick`) terminó con código 0.
 - Limitación restante: el escaneo de Gitleaks del árbol aún avisa que no puede leer un `.pytest_cache` antiguo, pero termina con código 0 y no encuentra secretos. No se modificaron sus reglas ni exclusiones. Las carpetas fijas de pytest de ejecuciones anteriores permanecen intactas y ya no se usan.
+
+## Regresión de timeout en prueba de navegación — 2026-12-10
+
+- La comprobación rápida comunicada inicialmente falló porque la prueba de persistencia del tema oscuro agotó el timeout de 5 segundos al recorrer siete áreas. Se reutilizan las referencias de los controles accesibles y se asigna a ese caso un timeout local de 10 segundos; las aserciones de navegación y tema se conservan.
+- `npm.cmd run check:quick` terminó con código 0: pasaron las 10 comprobaciones, Vitest 119/119 con 87,23 % de cobertura de líneas, pytest 126/126 con 84,36 % y ambos escaneos Gitleaks sin secretos. Se omitieron 14 pruebas PostgreSQL porque no se configuró `PILATES_TEST_POSTGRES_URL`; esta comprobación rápida no incluye E2E.
+- No se reprodujo el timeout en la repetición. No se modificaron permisos ni datos externos.

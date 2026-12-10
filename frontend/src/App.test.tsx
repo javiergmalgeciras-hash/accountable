@@ -130,9 +130,10 @@ describe('navegación y búsqueda global', () => {
     const nav = screen.getByRole('navigation', {
       name: 'Navegación principal',
     });
-    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
-
-    for (const label of [
+    const userMenuButton = screen.getByRole('button', {
+      name: 'Abrir menú de usuario',
+    });
+    const navButtons = [
       'Alumnos',
       'Copias',
       'Ajustes',
@@ -140,14 +141,15 @@ describe('navegación y búsqueda global', () => {
       'Ausencias y recuperaciones',
       'Calendario del centro',
       'Agenda',
-    ]) {
-      fireEvent.click(within(nav).getByRole('button', { name: label }));
-      expect(
-        screen.getByRole('button', { name: 'Abrir menú de usuario' }),
-      ).toBeVisible();
+    ].map((label) => within(nav).getByRole('button', { name: label }));
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+
+    for (const button of navButtons) {
+      fireEvent.click(button);
+      expect(userMenuButton).toBeVisible();
       expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
     }
-  });
+  }, 10_000);
 
   it('usa la preferencia del sistema ante una preferencia desconocida', () => {
     window.localStorage.setItem(themeStorageKey, 'system');
