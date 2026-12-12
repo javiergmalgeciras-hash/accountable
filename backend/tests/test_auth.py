@@ -4,7 +4,6 @@ from datetime import datetime
 import httpx
 import pytest
 from sqlalchemy import insert
-from sqlalchemy.exc import IntegrityError
 
 from backend.app.phones import normalize_phone
 from backend.app.services import accounts
@@ -331,6 +330,48 @@ def test_administrator_can_create_a_linked_student_account_without_returning_pas
     assert row["must_change_password"] is True
 
 
+def test_duplicate_account_email_returns_conflict_and_cleans_up_new_auth_user(
+    client, monkeypatch
+):
+    first_student = client.post(
+        "/api/students",
+        json={"name": "Primera alumna", "phone": "612345671", "groupIds": []},
+    ).json()
+    second_student = client.post(
+        "/api/students",
+        json={"name": "Segunda alumna", "phone": "612345672", "groupIds": []},
+    ).json()
+    created_auth_ids = iter(
+        (
+            "00000000-0000-4000-8000-000000000081",
+            "00000000-0000-4000-8000-000000000082",
+        )
+    )
+    deleted_auth_ids = []
+    monkeypatch.setattr(
+        accounts,
+        "create_auth_user",
+        lambda email, _password: {
+            "auth_user_id": next(created_auth_ids),
+            "email": email,
+        },
+    )
+    monkeypatch.setattr(accounts, "delete_auth_user", deleted_auth_ids.append)
+
+    first = client.post(
+        f"/api/students/{first_student['id']}/account",
+        json={"email": "shared@example.test", "initialPassword": "first-password"},
+    )
+    duplicate = client.post(
+        f"/api/students/{second_student['id']}/account",
+        json={"email": "shared@example.test", "initialPassword": "second-password"},
+    )
+
+    assert first.status_code == 201
+    assert duplicate.status_code == 409
+    assert deleted_auth_ids == ["00000000-0000-4000-8000-000000000082"]
+
+
 def test_inactive_account_cannot_use_an_old_supabase_session(
     unauthenticated_client, engine, monkeypatch
 ):
@@ -463,13 +504,34 @@ def test_auth_admin_http_helpers_use_secret_only_and_fail_closed(monkeypatch):
     class Rejected:
         status_code = 422
 
+    monkeypatch.setattr(accounts.httpx, "delete", lambda *_a, **_k: Rejected())
+    with pytest.raises(DomainError) as failed_delete:
+        accounts.delete_auth_user(user["auth_user_id"])
+    assert failed_delete.value.status_code == 502
+
+    class Missing:
+        status_code = 404
+
+    monkeypatch.setattr(accounts.httpx, "delete", lambda *_a, **_k: Missing())
+    accounts.delete_auth_user(user["auth_user_id"])
+
+    def failed_request(*_args, **_kwargs):
+        raise httpx.ConnectError("network unavailable")
+
+    monkeypatch.setattr(accounts.httpx, "delete", failed_request)
+    with pytest.raises(DomainError) as unreachable_delete:
+        accounts.delete_auth_user(user["auth_user_id"])
+    assert unreachable_delete.value.status_code == 503
+
     monkeypatch.setattr(accounts.httpx, "put", lambda *_a, **_k: Rejected())
     with pytest.raises(Exception) as failed_update:
         accounts.update_auth_password(user["auth_user_id"], "password")
     assert getattr(failed_update.value, "status_code", None) == 502
 
     monkeypatch.delenv("SUPABASE_SECRET_KEY")
-    accounts.delete_auth_user(user["auth_user_id"])
+    with pytest.raises(DomainError) as missing_delete_secret:
+        accounts.delete_auth_user(user["auth_user_id"])
+    assert missing_delete_secret.value.status_code == 503
     accounts.ban_auth_user(user["auth_user_id"])
 
 
@@ -493,8 +555,19 @@ def test_student_account_validation_and_remote_creation_failure_cleanup(
         },
     )
     monkeypatch.setattr(accounts, "delete_auth_user", deleted.append)
-    with pytest.raises(IntegrityError):
+    with pytest.raises(DomainError) as unavailable_student:
         accounts.create_student_account(
             engine, 99999, "student@example.test", "password"
         )
+    assert unavailable_student.value.status_code == 404
     assert deleted == ["00000000-0000-4000-8000-000000000076"]
+
+    def failed_cleanup(_auth_user_id):
+        raise DomainError("No se pudo limpiar la cuenta Auth.", 502)
+
+    monkeypatch.setattr(accounts, "delete_auth_user", failed_cleanup)
+    with pytest.raises(DomainError) as cleanup_failure:
+        accounts.create_student_account(
+            engine, 99999, "student@example.test", "password"
+        )
+    assert cleanup_failure.value.status_code == 502

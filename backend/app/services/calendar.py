@@ -61,7 +61,7 @@ def enable_manual_session(engine, payload: dict) -> dict:
         raise DomainError("No se encontrÃ³ el grupo.", 404)
     starts_at_value = payload.get("startsAt")
     if not isinstance(starts_at_value, str):
-        raise DomainError("Indica una fecha y hora vÃ¡lidas para la sesiÃ³n.")
+        raise DomainError("Indica una fecha y hora válidas para la sesión.")
     try:
         starts_at = datetime.fromisoformat(starts_at_value)
         starts_at = as_local(starts_at)

@@ -158,6 +158,83 @@ def _insert_administrator(
         raise BootstrapError("No se pudo verificar el registro insertado.")
 
 
+def _restored_administrator(
+    connection: Connection, email: str
+) -> dict[str, object] | None:
+    row = (
+        connection.execute(
+            text(
+                """
+            SELECT id, lower(email) AS email, auth_user_id, student_id, role, active
+            FROM public.application_accounts
+            WHERE lower(email) = :email
+            FOR UPDATE
+            """
+            ),
+            {"email": email},
+        )
+        .mappings()
+        .one_or_none()
+    )
+    return dict(row) if row is not None else None
+
+
+def _link_restored_administrator(
+    connection: Connection,
+    restored: dict[str, object],
+    auth_user_id: str,
+    email: str,
+) -> None:
+    if (
+        restored["email"] != email
+        or restored["auth_user_id"] is not None
+        or restored["student_id"] is not None
+        or restored["role"] != "administrator"
+        or restored["active"] is not False
+    ):
+        raise BootstrapError(
+            "Ese correo no corresponde a una cuenta Administradora restaurada; no se modificó."
+        )
+
+    linked = (
+        connection.execute(
+            text(
+                """
+            UPDATE public.application_accounts
+            SET auth_user_id = :auth_user_id,
+                active = true,
+                must_change_password = true
+            WHERE id = :account_id
+              AND lower(email) = :email
+              AND auth_user_id IS NULL
+              AND student_id IS NULL
+              AND role = 'administrator'
+              AND active = false
+            RETURNING id, lower(email) AS email, auth_user_id, student_id,
+                      role, active, must_change_password
+            """
+            ),
+            {
+                "account_id": restored["id"],
+                "auth_user_id": auth_user_id,
+                "email": email,
+            },
+        )
+        .mappings()
+        .one_or_none()
+    )
+    if not linked or not (
+        linked["id"] == restored["id"]
+        and linked["email"] == email
+        and linked["auth_user_id"] == auth_user_id
+        and linked["student_id"] is None
+        and linked["role"] == "administrator"
+        and linked["active"] is True
+        and linked["must_change_password"] is True
+    ):
+        raise BootstrapError("No se pudo verificar el vínculo restaurado.")
+
+
 def _bootstrap(connection: Connection, auth_user_id: str, email: str) -> bool:
     _validate_connection(connection)
     existing = _existing_auth_account(connection, auth_user_id)
@@ -172,6 +249,11 @@ def _bootstrap(connection: Connection, auth_user_id: str, email: str) -> bool:
         raise BootstrapError(
             "Ese UUID Auth ya está vinculado a una cuenta distinta; no se modificó."
         )
+
+    restored = _restored_administrator(connection, email)
+    if restored is not None:
+        _link_restored_administrator(connection, restored, auth_user_id, email)
+        return True
 
     _insert_administrator(connection, auth_user_id, email)
     return True

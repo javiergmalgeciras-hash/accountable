@@ -35,6 +35,24 @@ def test_health_and_local_json_api(client):
     assert "teléfono" in duplicate_phone.json()["detail"]
 
 
+def test_student_creation_rejects_account_fields_instead_of_ignoring_them(client):
+    initial_password = "must-not-be-ignored-or-returned"
+    response = client.post(
+        "/api/students",
+        json={
+            "name": "Alumna sin cuenta",
+            "phone": "612345670",
+            "groupIds": [],
+            "email": "student@example.test",
+            "initialPassword": initial_password,
+        },
+    )
+
+    assert response.status_code == 422
+    assert initial_password not in response.text
+    assert client.get("/api/students").json() == []
+
+
 def test_group_api_accepts_independent_weekday_durations_and_returns_generated_intervals(
     client, fixed_clock
 ):

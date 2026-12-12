@@ -4,6 +4,7 @@ import uuid
 import httpx
 from sqlalchemy import insert, select, text, update
 from sqlalchemy.engine import Connection
+from sqlalchemy.exc import IntegrityError
 
 from backend.app.db_context import Actor, authenticated_subject
 from backend.app.services.common import DomainError, now_local
@@ -167,15 +168,40 @@ def delete_auth_user(auth_user_id: str) -> None:
         return
     base_url, _publishable_key, secret_key = _supabase_settings()
     if not secret_key:
-        return
+        raise DomainError(
+            "La administración de cuentas no está configurada para limpiar Auth.",
+            503,
+        )
     try:
-        httpx.delete(
+        response = httpx.delete(
             f"{base_url}/auth/v1/admin/users/{auth_user_id}",
             headers={"apikey": secret_key, "Authorization": f"Bearer {secret_key}"},
             timeout=8.0,
         )
-    except httpx.HTTPError:
-        return
+    except httpx.HTTPError as exc:
+        raise DomainError(
+            "No se pudo limpiar la cuenta Auth tras fallar su vinculación.", 503
+        ) from exc
+    if response.status_code != 404 and not 200 <= response.status_code < 300:
+        raise DomainError(
+            "No se pudo limpiar la cuenta Auth tras fallar su vinculación.", 502
+        )
+
+
+def _account_integrity_error(error: IntegrityError) -> DomainError | None:
+    original = error.orig
+    sqlstate = getattr(original, "sqlstate", None) or getattr(original, "pgcode", None)
+    message = str(original).casefold()
+    if sqlstate == "23503" or "foreign key constraint failed" in message:
+        return DomainError("No se encontró el alumno activo.", 404)
+    if sqlstate in {"23505", "23514"} or any(
+        fragment in message
+        for fragment in ("unique constraint failed", "check constraint failed")
+    ):
+        return DomainError(
+            "Ya existe una cuenta para el alumno o el correo ya está en uso.", 409
+        )
+    return None
 
 
 def create_student_account(engine, student_id: int, email: str, password: str) -> dict:
@@ -263,8 +289,12 @@ def create_student_account(engine, student_id: int, email: str, password: str) -
                             created_at=now_local(),
                         )
                     )
-    except Exception:
+    except Exception as exc:
         delete_auth_user(created_auth["auth_user_id"])
+        if isinstance(exc, IntegrityError):
+            domain_error = _account_integrity_error(exc)
+            if domain_error is not None:
+                raise domain_error from exc
         raise
     return {"accountId": account_id, "studentId": student_id, "email": normalized_email}
 

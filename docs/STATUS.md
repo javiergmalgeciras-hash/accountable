@@ -1,5 +1,21 @@
 # Estado del proyecto
 
+## Revisión independiente — 2026-12-13
+
+1. **Corregido (agrupado con 4) — Alta de cuentas y compensación Auth.** Los errores de integridad PostgreSQL/SQLite se convierten en 404/409 después de intentar borrar la identidad Auth recién creada. `delete_auth_user` verifica fallos de red y códigos HTTP; si no puede confirmar la limpieza, devuelve un error visible en vez de ocultarlo. Pruebas unitarias cubren duplicados, alumno inexistente, fallo de limpieza y respuestas HTTP; el harness PostgreSQL verifica SQLSTATE 23503/23514.
+2. **Riesgo aceptado — Concurrencia SQLite entre procesos.** El modo local soportado inicia un solo worker de API (`scripts/run-local-dev-api.mjs`); la concurrencia de producción se protege con PostgreSQL y sus bloqueos. Ejecutar varias APIs contra la misma SQLite no es una configuración soportada.
+3. **Corregido — Campos de cuenta ignorados en el alta de alumno.** `StudentWrite` prohíbe campos desconocidos y ya no declara correo/contraseña inicial; la regresión confirma HTTP 422 y que no se crea la ficha.
+4. **Corregido (duplicado de 1) — Error de integridad no controlado.** Se traduce el error al contrato HTTP 404/409 y se confirma la compensación; la mención a revocar una ausencia con recuperación activa es un falso positivo: el servicio la rechaza con `DomainError` antes de modificar la ausencia o su derecho.
+5. **Falso positivo — Bloqueo de revocación y consultas en movimiento.** `revoke_absence` bloquea primero el derecho que usa la reserva y las sesiones, vuelve a leer los estados bajo bloqueo y rechaza derechos consumidos o reservas existentes. Las lecturas de `move_recovery` refrescan el estado después de tomar cada bloqueo.
+6. **Aplazado — Reservas confirmadas futuras al dar de baja.** Las fichas exigen conservar historial, pero no especifican si una reserva de recuperación futura confirmada se cancela. No se inventó una política que libere plazas o altere reservas.
+7. **Falso positivo — Revocación de cuenta si falla el ban Auth.** El backend consulta la cuenta vinculada en cada solicitud y rechaza cuentas inactivas con HTTP 403; el ban de Auth es una defensa adicional.
+8. **Corregido — Bootstrap después de restaurar.** El operador puede volver a vincular la fila Administradora restaurada con Auth verificado por correo, conservando el ID interno y forzando cambio inicial de contraseña. El test PostgreSQL cubre el vínculo y la repetición idempotente; el destino de restore sigue exigiendo estar vacío.
+9. **Corregido — Texto de fecha/hora.** Se corrigió el texto mal codificado y se añadió una regresión del mensaje UTF-8.
+10. **Falso positivo — E2E y estrategia CI.** CI conserva `check:quick` y un job PostgreSQL aislado; `docs/TECH_STACK.md` define E2E como validación local. No se cambió esa estrategia.
+11. **Falso positivo — Sesiones de grupos inactivos.** No hay una ruta de aplicación que desactive grupos o deshabilite sesiones; la elegibilidad y las reservas de Alumnos filtran ambos estados. La vista administrativa podría mostrar estados modificados directamente en la base, pero eso no forma parte de un flujo soportado.
+
+**Validación final (2026-12-13):** `npm.cmd run check` pasó las 10 comprobaciones: Vitest 119/119 (86,95 % de cobertura de líneas), pytest 154 pasadas y 19 pruebas PostgreSQL omitidas (85,77 % de cobertura backend), y Playwright 20/20. Prettier, ESLint, Ruff, TypeScript, `ty`, hooks y Gitleaks pasaron; Gitleaks no encontró secretos. No está configurada `PILATES_TEST_POSTGRES_URL`, Docker no está activo y no hay servidor PostgreSQL local; las nuevas regresiones PostgreSQL quedan pendientes del job aislado de CI. Gitleaks avisó que no pudo leer `.pytest_cache`; el build también emitió avisos no bloqueantes de tamaño del bundle y modo de módulo ESM. No se accedió a Supabase ni se creó ningún commit.
+
 ## Deploy — Review findings and next steps
 
 Se corrigieron los hallazgos 1, 2, 4, 5 y 6 el 2026-12-12. El hallazgo 3 se aplaza porque la migración de datos históricos está fuera del alcance acordado.

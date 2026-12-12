@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 import pytest
 from sqlalchemy import select
 
-from backend.app.services.calendar import set_calendar_day
+from backend.app.services.calendar import enable_manual_session, set_calendar_day
 from backend.app.services.common import DomainError
 from backend.app.services.groups import create_group
 from backend.app.services.quick_absence import list_eligible_sessions
@@ -24,6 +24,15 @@ def _group_payload(**changes):
     }
     payload.update(changes)
     return payload
+
+
+def test_manual_session_non_string_datetime_error_uses_valid_utf8(engine):
+    group = create_group(engine, _group_payload())
+
+    with pytest.raises(DomainError) as error:
+        enable_manual_session(engine, {"groupId": group["id"], "startsAt": None})
+
+    assert str(error.value) == "Indica una fecha y hora válidas para la sesión."
 
 
 def test_one_off_class_creates_exactly_one_distinguishable_session(engine, fixed_clock):

@@ -15,7 +15,7 @@ from sqlalchemy.exc import DBAPIError
 from backend.app.database import make_engine, make_migration_engine, upgrade_database
 from backend.app.db_context import Actor, authenticated_subject
 from backend.app.seed import seed_data
-from backend.app.services import administration, bookings, exports
+from backend.app.services import accounts, administration, bookings, exports
 from backend.app.services.common import DomainError, now_local
 from backend.app.tables import (
     application_accounts,
@@ -28,6 +28,7 @@ from backend.app.tables import (
     sessions,
     students,
 )
+from scripts import bootstrap_admin
 from scripts import restore_business_backup as restore_cli
 
 if TYPE_CHECKING:
@@ -124,6 +125,95 @@ def _seed_accounts(harness: PostgresHarness) -> tuple[str, str, str, str]:
         administrator_auth,
         inactive_student_auth,
     )
+
+
+def test_postgres_student_account_integrity_errors_are_translated_and_cleaned(
+    postgres_migrated: PostgresHarness, monkeypatch
+) -> None:
+    harness = postgres_migrated
+    _student_one_auth, _student_two_auth, administrator_auth, _inactive_auth = (
+        _seed_accounts(harness)
+    )
+    auth_ids = iter(
+        (
+            "00000000-0000-4000-8000-000000000221",
+            "00000000-0000-4000-8000-000000000222",
+        )
+    )
+    deleted_auth_ids = []
+    monkeypatch.setattr(
+        accounts,
+        "create_auth_user",
+        lambda email, _password: {"auth_user_id": next(auth_ids), "email": email},
+    )
+    monkeypatch.setattr(accounts, "delete_auth_user", deleted_auth_ids.append)
+    engine = make_engine(harness.app_url)
+    try:
+        with authenticated_subject(administrator_auth):
+            with pytest.raises(DomainError) as duplicate_student:
+                accounts.create_student_account(
+                    engine, 101, "duplicate@example.test", "synthetic-password"
+                )
+            with pytest.raises(DomainError) as missing_student:
+                accounts.create_student_account(
+                    engine, 99999, "missing@example.test", "synthetic-password"
+                )
+
+        assert duplicate_student.value.status_code == 409
+        assert missing_student.value.status_code == 404
+        assert deleted_auth_ids == [
+            "00000000-0000-4000-8000-000000000221",
+            "00000000-0000-4000-8000-000000000222",
+        ]
+    finally:
+        engine.dispose()
+
+
+def test_postgres_bootstrap_relinks_a_restored_administrator_without_changing_id(
+    postgres_migrated: PostgresHarness,
+) -> None:
+    engine = create_engine(postgres_migrated.migration_url)
+    account_id = "00000000-0000-4000-8000-000000000231"
+    auth_user_id = "00000000-0000-4000-8000-000000000232"
+    email = "restored-admin@example.test"
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                insert(application_accounts).values(
+                    id=account_id,
+                    auth_user_id=None,
+                    student_id=None,
+                    email=email,
+                    role="administrator",
+                    active=False,
+                    must_change_password=True,
+                    created_at=datetime(2026, 11, 17, tzinfo=UTC),
+                )
+            )
+
+        with engine.begin() as connection:
+            assert bootstrap_admin._bootstrap(connection, auth_user_id, email) is True
+
+        with engine.connect() as connection:
+            restored = (
+                connection.execute(
+                    select(application_accounts).where(
+                        application_accounts.c.id == account_id
+                    )
+                )
+                .mappings()
+                .one()
+            )
+        assert restored["id"] == account_id
+        assert restored["auth_user_id"] == auth_user_id
+        assert restored["role"] == "administrator"
+        assert restored["active"] is True
+        assert restored["must_change_password"] is True
+
+        with engine.begin() as connection:
+            assert bootstrap_admin._bootstrap(connection, auth_user_id, email) is False
+    finally:
+        engine.dispose()
 
 
 def _rows_as_authenticated(connection, auth_user_id: str) -> tuple[int, list[int]]:

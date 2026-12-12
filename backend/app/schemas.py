@@ -4,13 +4,11 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 
 class StudentWrite(BaseModel):
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
 
     name: str = Field(min_length=1, max_length=120)
     phone: str = Field(min_length=1, max_length=40)
     group_ids: list[int] = Field(default_factory=list, alias="groupIds")
-    email: str | None = Field(default=None, max_length=254)
-    initial_password: SecretStr | None = Field(default=None, alias="initialPassword")
 
 
 class StudentUpdateWrite(BaseModel):
