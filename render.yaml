@@ -1,6 +1,7 @@
 services:
   - type: web
     name: belen-pilates
+    plan: free
     region: frankfurt
     runtime: python
     buildCommand: npm ci && uv sync --locked && npm run build --workspace frontend
