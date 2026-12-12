@@ -12,6 +12,7 @@ from backend.app.services.common import (
     add_elapsed,
     subtract_elapsed,
 )
+from backend.app.services.corrections import revoke_absence
 from backend.app.services.recovery_policy import get_policy, update_policy
 from backend.app.tables import (
     absences,
@@ -265,6 +266,74 @@ def test_zero_notice_accepts_before_start_but_rejects_at_start(
             ).first()
             is None
         )
+
+
+def test_repeated_absence_after_revocation_returns_conflict_and_keeps_history(
+    client, engine, administrator, fixed_clock
+):
+    seed_data(engine, fixed_clock)
+    assignment = _future_unmarked_assignments(engine, fixed_clock)[0]
+    absence = register_absence(
+        engine,
+        assignment.student_id,
+        assignment.session_id,
+        registered_at=assignment.starts_at - timedelta(hours=24),
+    )
+    revoke_absence(engine, absence["id"], administrator, "Registro corregido")
+
+    response = client.post(
+        "/api/absences",
+        json={"studentId": assignment.student_id, "sessionId": assignment.session_id},
+    )
+
+    assert response.status_code == 409
+    assert "Ya hay una ausencia registrada" in response.json()["detail"]
+    with engine.connect() as connection:
+        absence_statuses = (
+            connection.execute(
+                select(absences.c.status).where(
+                    absences.c.student_id == assignment.student_id,
+                    absences.c.session_id == assignment.session_id,
+                )
+            )
+            .scalars()
+            .all()
+        )
+        entitlement_status = connection.execute(
+            select(recovery_entitlements.c.status)
+            .join(absences, absences.c.id == recovery_entitlements.c.absence_id)
+            .where(absences.c.id == absence["id"])
+        ).scalar_one()
+    assert absence_statuses == ["revoked"]
+    assert entitlement_status == "revoked"
+
+
+def test_student_repeated_absence_after_revocation_conflicts_after_class_starts(
+    student_client, engine, administrator, fixed_clock, monkeypatch
+):
+    seed_data(engine, fixed_clock)
+    assignment = next(
+        row
+        for row in _future_unmarked_assignments(engine, fixed_clock)
+        if row.student_id == 1
+    )
+    absence = register_absence(
+        engine,
+        assignment.student_id,
+        assignment.session_id,
+        registered_at=assignment.starts_at - timedelta(hours=24),
+    )
+    revoke_absence(engine, absence["id"], administrator, "Registro corregido")
+    monkeypatch.setattr(
+        bookings, "now_local", lambda: assignment.starts_at + timedelta(minutes=1)
+    )
+
+    response = student_client.post(
+        "/api/portal/absences", json={"sessionId": assignment.session_id}
+    )
+
+    assert response.status_code == 409
+    assert "Ya hay una ausencia registrada" in response.json()["detail"]
 
 
 def test_absence_eligible_sessions_use_exact_notice_boundary(engine, fixed_clock):

@@ -4,12 +4,15 @@ from typing import TypedDict
 
 from sqlalchemy import delete, insert, select
 
-from backend.app.database import get_engine, upgrade_database
+from backend.app.database import database_url, make_engine, upgrade_database
 from backend.app.phones import normalize_phone
 from backend.app.services.common import now_local
 from backend.app.services.groups import _make_recurrence
+from backend.app.synthetic_auth import require_development_sqlite
 from backend.app.tables import (
     absences,
+    application_accounts,
+    audit_events,
     calendar_days,
     group_students,
     group_weekly_schedules,
@@ -109,12 +112,20 @@ GROUPS: list[SeedGroup] = [
 ]
 
 
+def _require_local_sqlite_engine(engine) -> None:
+    require_development_sqlite(str(engine.url))
+
+
 def clear_data(engine) -> None:
+    _require_local_sqlite_engine(engine)
     with engine.begin() as conn:
-        _clear(conn)
+        _clear(conn, clear_accounts=True)
 
 
-def _clear(conn) -> None:
+def _clear(conn, *, clear_accounts: bool = False) -> None:
+    if clear_accounts:
+        conn.execute(delete(audit_events))
+        conn.execute(delete(application_accounts))
     for table in (
         recoveries,
         recovery_entitlements,
@@ -134,11 +145,17 @@ def empty_data(engine) -> None:
     clear_data(engine)
 
 
-def seed_data(engine, now: datetime | None = None) -> None:
+def seed_data(
+    engine,
+    now: datetime | None = None,
+    *,
+    clear_accounts: bool = False,
+    seed_accounts: bool = False,
+) -> None:
     current = (now or now_local()).replace(tzinfo=None, microsecond=0)
     today = current.date()
     with engine.begin() as conn:
-        _clear(conn)
+        _clear(conn, clear_accounts=clear_accounts)
         student_ids = []
         for index in range(SEED_STUDENTS):
             result = conn.execute(
@@ -151,7 +168,6 @@ def seed_data(engine, now: datetime | None = None) -> None:
                 )
             )
             student_ids.append(result.inserted_primary_key[0])
-
         group_ids = []
         assigned: dict[int, list[int]] = {}
         cursor = 0
@@ -347,6 +363,81 @@ def seed_data(engine, now: datetime | None = None) -> None:
             manual=True,
             duration_minutes=GROUPS[3]["duration"],
         )
+        if seed_accounts:
+            _insert_local_accounts(conn, current)
+
+
+def _insert_local_accounts(connection, current: datetime) -> None:
+    student_ids = (
+        connection.execute(select(students.c.id).order_by(students.c.id).limit(2))
+        .scalars()
+        .all()
+    )
+    if len(student_ids) != 2:
+        raise RuntimeError("La semilla local necesita al menos dos alumnos.")
+    records = (
+        (
+            "00000000-0000-4000-8000-000000000201",
+            "00000000-0000-4000-8000-000000000101",
+            None,
+            "admin@example.test",
+            "administrator",
+            False,
+        ),
+        (
+            "00000000-0000-4000-8000-000000000202",
+            "00000000-0000-4000-8000-000000000102",
+            student_ids[0],
+            "student@example.test",
+            "student",
+            False,
+        ),
+        (
+            "00000000-0000-4000-8000-000000000203",
+            "00000000-0000-4000-8000-000000000103",
+            student_ids[1],
+            "pending@example.test",
+            "student",
+            True,
+        ),
+        (
+            "00000000-0000-4000-8000-000000000204",
+            "00000000-0000-4000-8000-000000000104",
+            None,
+            "pending-admin@example.test",
+            "administrator",
+            True,
+        ),
+    )
+    connection.execute(
+        insert(application_accounts),
+        [
+            {
+                "id": account_id,
+                "auth_user_id": auth_user_id,
+                "student_id": student_id,
+                "email": email,
+                "role": role,
+                "active": True,
+                "must_change_password": must_change_password,
+                "created_at": current,
+            }
+            for (
+                account_id,
+                auth_user_id,
+                student_id,
+                email,
+                role,
+                must_change_password,
+            ) in records
+        ],
+    )
+
+
+def seed_local_accounts(engine, now: datetime | None = None) -> None:
+    current = (now or now_local()).replace(tzinfo=None, microsecond=0)
+    with engine.begin() as connection:
+        _insert_local_accounts(connection, current)
 
 
 def _add_session(
@@ -405,6 +496,7 @@ def confirmed(action: str, input_fn=input) -> bool:
 def run_operation(
     engine, *, empty: bool = False, yes: bool = False, input_fn=input
 ) -> bool:
+    _require_local_sqlite_engine(engine)
     action = (
         "Vaciar" if empty else "Reponer la semilla ficticia y vaciar los datos actuales"
     )
@@ -414,7 +506,7 @@ def run_operation(
         empty_data(engine)
         print("Datos locales vaciados.")
     else:
-        seed_data(engine)
+        seed_data(engine, clear_accounts=True, seed_accounts=True)
         print("Datos ficticios cargados.")
     return True
 
@@ -430,9 +522,17 @@ def main() -> None:
     )
     parser.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
-    upgrade_database()
-    engine = get_engine()
-    run_operation(engine, empty=args.empty, yes=args.yes)
+    url = database_url()
+    try:
+        require_development_sqlite(url)
+    except RuntimeError as exc:
+        parser.error(str(exc))
+    upgrade_database(url)
+    engine = make_engine(url)
+    try:
+        run_operation(engine, empty=args.empty, yes=args.yes)
+    finally:
+        engine.dispose()
 
 
 if __name__ == "__main__":

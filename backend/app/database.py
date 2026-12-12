@@ -87,6 +87,17 @@ def make_engine(url: str) -> Engine:
     raise ValueError("La URL de base de datos no usa un dialecto admitido.")
 
 
+def make_migration_engine() -> Engine:
+    """Create the operator connection without runtime role switching."""
+    url = os.environ.get("MIGRATION_DATABASE_URL", "")
+    if not url:
+        raise ValueError("MIGRATION_DATABASE_URL es obligatoria para restaurar.")
+    normalized = _normalize_postgres_url(url)
+    if not normalized.startswith("postgresql+psycopg://"):
+        raise ValueError("MIGRATION_DATABASE_URL debe apuntar a PostgreSQL.")
+    return create_engine(normalized, pool_pre_ping=True)
+
+
 def get_engine() -> Engine:
     global _engine, _engine_url
     url = database_url()
@@ -161,9 +172,17 @@ def upgrade_database(url: str | None = None) -> None:
 
         issues = check_local_sqlite(database_path)
         if issues:
-            detail = "; ".join(
-                f"alumno {issue['studentId']}: {issue['kind']}" for issue in issues
-            )
+            details = []
+            for issue in issues:
+                if "studentId" in issue:
+                    details.append(f"alumno {issue['studentId']}: {issue['kind']}")
+                else:
+                    details.append(
+                        "historial previo a multi-user incompatible: "
+                        f"{issue['acceptedAbsences']} ausencias aceptadas, "
+                        f"{issue['recoveries']} reservas"
+                    )
+            detail = "; ".join(details)
             raise ValueError(
                 "La actualización SQLite se detuvo antes de DDL. Corrige los datos "
                 f"desde la fuente del centro: {detail}"

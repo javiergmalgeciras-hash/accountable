@@ -1,4 +1,5 @@
 import json
+import sys
 from collections import Counter
 from datetime import date, timedelta
 
@@ -6,11 +7,63 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
+from backend.app import database as database_module
 from backend.app.database import make_engine, upgrade_database
 from backend.app.seed import seed_data
 from backend.app.services import exports
 from backend.app.services.common import DomainError
 from backend.app.tables import application_accounts, audit_events, students
+from scripts import restore_business_backup as restore_cli
+
+
+def test_restore_cli_uses_operator_connection_instead_of_runtime_database(
+    monkeypatch, tmp_path
+):
+    backup_path = tmp_path / "backup.json"
+    backup_path.write_text('{"schemaVersion": 1}', encoding="utf-8")
+    runtime_url = "postgresql+psycopg://runtime@localhost/pilates"
+    operator_url = "postgresql://operator@localhost/pilates"
+    monkeypatch.setenv("DATABASE_URL", runtime_url)
+    monkeypatch.setenv("MIGRATION_DATABASE_URL", operator_url)
+    monkeypatch.setattr(sys, "argv", ["restore_business_backup.py", str(backup_path)])
+
+    calls = {}
+
+    class FakeEngine:
+        def dispose(self):
+            calls["disposed"] = True
+
+    engine = FakeEngine()
+
+    def create_engine(url, **kwargs):
+        calls["engine_url"] = url
+        calls["engine_kwargs"] = kwargs
+        return engine
+
+    monkeypatch.setattr(database_module, "create_engine", create_engine)
+    monkeypatch.setattr(
+        restore_cli,
+        "upgrade_database",
+        lambda url: calls.setdefault("upgrade_url", url),
+    )
+    monkeypatch.setattr(
+        restore_cli,
+        "restore_business_backup",
+        lambda received_engine, payload: calls.update(
+            restored_engine=received_engine, payload=payload
+        ),
+    )
+
+    assert restore_cli.main() == 0
+
+    assert calls == {
+        "upgrade_url": operator_url,
+        "engine_url": "postgresql+psycopg://operator@localhost/pilates",
+        "engine_kwargs": {"pool_pre_ping": True},
+        "restored_engine": engine,
+        "payload": {"schemaVersion": 1},
+        "disposed": True,
+    }
 
 
 def test_json_business_backup_restores_ids_and_disables_auth_links(

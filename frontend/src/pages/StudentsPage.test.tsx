@@ -138,6 +138,10 @@ describe('gestión de alumnos', () => {
       'Ana G.',
     );
     await user.click(screen.getByLabelText(/Grupo de mañana/));
+    await user.type(
+      screen.getByLabelText('Motivo de los cambios'),
+      'Actualización del perfil',
+    );
     submitForm();
 
     await waitFor(() =>
@@ -145,6 +149,7 @@ describe('gestión de alumnos', () => {
         name: 'Ana G.',
         phone: '+34600123456',
         groupIds: [],
+        reason: 'Actualización del perfil',
       }),
     );
     expect(await screen.findByRole('status')).toHaveTextContent(
@@ -167,6 +172,10 @@ describe('gestión de alumnos', () => {
       screen.getByLabelText('Nombre', { selector: '#student-name' }),
       'Ana nueva',
     );
+    await user.type(
+      screen.getByLabelText('Motivo de los cambios'),
+      'Corrección de prueba',
+    );
     submitForm();
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'No se pudo guardar.',
@@ -181,6 +190,7 @@ describe('gestión de alumnos', () => {
   it('confirma la baja y mantiene los registros si la administradora cancela', async () => {
     const user = userEvent.setup();
     const confirm = vi.spyOn(window, 'confirm');
+    const prompt = vi.spyOn(window, 'prompt');
     render(<StudentsPage search="" />);
 
     await screen.findByText('Ana García');
@@ -189,12 +199,15 @@ describe('gestión de alumnos', () => {
     expect(apiMock.deactivateStudent).not.toHaveBeenCalled();
 
     confirm.mockReturnValueOnce(true);
+    prompt.mockReturnValueOnce('Cambio de escuela');
     apiMock.students.mockResolvedValueOnce([]);
     await user.click(screen.getByRole('button', { name: 'Dar de baja' }));
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Se dio de baja a Ana García.',
     );
-    expect(apiMock.deactivateStudent).toHaveBeenCalledWith(8);
+    expect(apiMock.deactivateStudent).toHaveBeenCalledWith(8, {
+      reason: 'Cambio de escuela',
+    });
     expect(await screen.findByText('Aún no hay alumnos')).toBeInTheDocument();
   });
 

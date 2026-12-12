@@ -213,6 +213,7 @@ describe('creación y edición de horarios de grupo', () => {
     expect(screen.getByLabelText(/Fecha final/)).toHaveValue('2027-01-31');
     setField('Hora de inicio · Miércoles', '11:30');
     setDuration(2, '90');
+    setField('Motivo de los cambios', 'Actualización del horario');
     expect(screen.getByText('11:30–13:00')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
 
@@ -226,7 +227,8 @@ describe('creación y edición de horarios de grupo', () => {
           { weekday: 0, startTime: '09:00', durationMinutes: 60 },
           { weekday: 2, startTime: '11:30', durationMinutes: 90 },
         ],
-      } satisfies Partial<GroupInput>),
+        reason: 'Actualización del horario',
+      } satisfies Partial<GroupInput> & { reason: string }),
     );
   });
 
@@ -262,6 +264,7 @@ describe('creación y edición de horarios de grupo', () => {
       }),
       { target: { value: '' } },
     );
+    setField('Motivo de los cambios', 'Corrección de duración pendiente');
     submitForm();
     await waitFor(() => expect(apiMock.updateGroup).toHaveBeenCalledTimes(1));
     expect(apiMock.updateGroup).toHaveBeenCalledWith(
@@ -270,7 +273,8 @@ describe('creación y edición de horarios de grupo', () => {
         weeklySchedule: [
           { weekday: 1, startTime: '09:00', durationMinutes: null },
         ],
-      } satisfies Partial<GroupInput>),
+        reason: 'Corrección de duración pendiente',
+      } satisfies Partial<GroupInput> & { reason: string }),
     );
   });
 });

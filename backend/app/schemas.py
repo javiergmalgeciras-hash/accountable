@@ -13,6 +13,19 @@ class StudentWrite(BaseModel):
     initial_password: SecretStr | None = Field(default=None, alias="initialPassword")
 
 
+class StudentUpdateWrite(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    name: str = Field(min_length=1, max_length=120)
+    phone: str = Field(min_length=1, max_length=40)
+    group_ids: list[int] = Field(default_factory=list, alias="groupIds")
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+class StudentDeactivationWrite(BaseModel):
+    reason: str = Field(min_length=1, max_length=1000)
+
+
 class WeeklyScheduleWrite(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
@@ -91,6 +104,10 @@ class StudentProfileCorrection(BaseModel):
 
 
 class GroupCorrectionWrite(GroupWrite):
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+class GroupUpdateWrite(GroupWrite):
     reason: str = Field(min_length=1, max_length=1000)
 
 

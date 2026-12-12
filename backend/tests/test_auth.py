@@ -152,7 +152,7 @@ def test_initial_password_gate_denies_every_business_route_by_role(
         ("POST", "/api/students", student_payload),
         ("GET", "/api/students/1", None),
         ("PUT", "/api/students/1", student_payload),
-        ("DELETE", "/api/students/1", None),
+        ("DELETE", "/api/students/1", {"reason": "Prueba de baja"}),
         ("GET", "/api/students/1/sessions", None),
         (
             "POST",

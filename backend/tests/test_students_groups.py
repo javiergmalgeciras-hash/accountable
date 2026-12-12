@@ -1,9 +1,10 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from itertools import count
 
 import pytest
 from sqlalchemy import insert, select, update
 
+from backend.app.db_context import Actor
 from backend.app.services.bookings import (
     eligible_recoveries,
     list_absences,
@@ -11,19 +12,25 @@ from backend.app.services.bookings import (
 )
 from backend.app.services.calendar import enable_manual_session, set_calendar_day
 from backend.app.services.common import DomainError
-from backend.app.services.groups import create_group, list_groups, update_group
+from backend.app.services.groups import create_group, list_groups
+from backend.app.services.groups import update_group as _service_update_group
 from backend.app.services.sessions import get_session, occupancy
 from backend.app.services.students import (
     create_student as _service_create_student,
 )
 from backend.app.services.students import (
-    deactivate_student,
+    deactivate_student as _service_deactivate_student,
+)
+from backend.app.services.students import (
     get_student,
-    update_student,
+)
+from backend.app.services.students import (
+    update_student as _service_update_student,
 )
 from backend.app.tables import (
     absences,
     application_accounts,
+    audit_events,
     group_students,
     recoveries,
     session_students,
@@ -31,6 +38,61 @@ from backend.app.tables import (
 )
 
 _test_phone_numbers = count(1)
+_ADMIN_ACCOUNT_ID = "00000000-0000-4000-8000-000000000201"
+_ADMIN_AUTH_ID = "00000000-0000-4000-8000-000000000101"
+
+
+def _admin_actor(engine):
+    with engine.begin() as connection:
+        account_exists = connection.execute(
+            select(application_accounts.c.id).where(
+                application_accounts.c.id == _ADMIN_ACCOUNT_ID
+            )
+        ).first()
+        if not account_exists:
+            connection.execute(
+                insert(application_accounts).values(
+                    id=_ADMIN_ACCOUNT_ID,
+                    auth_user_id=_ADMIN_AUTH_ID,
+                    student_id=None,
+                    email="admin@example.test",
+                    role="administrator",
+                    active=True,
+                    must_change_password=False,
+                    created_at=datetime(2026, 11, 17, 12, 0),
+                )
+            )
+    return Actor(
+        account_id=_ADMIN_ACCOUNT_ID,
+        auth_user_id=_ADMIN_AUTH_ID,
+        role="administrator",
+        student_id=None,
+        email="admin@example.test",
+        active=True,
+        must_change_password=False,
+    )
+
+
+def update_student(engine, student_id, payload):
+    return _service_update_student(
+        engine, student_id, payload, _admin_actor(engine), "Edición sintética de prueba"
+    )
+
+
+def update_group(engine, group_id, payload):
+    return _service_update_group(
+        engine,
+        group_id,
+        payload,
+        audit_actor=_admin_actor(engine),
+        audit_reason="Edición sintética de prueba",
+    )
+
+
+def deactivate_student(engine, student_id):
+    return _service_deactivate_student(
+        engine, student_id, _admin_actor(engine), "Baja de prueba"
+    )
 
 
 def create_student(engine, payload):
@@ -147,6 +209,71 @@ def test_student_update_allows_duplicate_name_but_rejects_phone_collision(engine
             engine, first["id"], {"name": "Ana", "phone": "600000202", "groupIds": []}
         )
     assert get_student(engine, first["id"])["phone"] == "+34600000203"
+
+
+def test_student_route_requires_reason_and_audits_profile_and_group_changes(
+    client, engine
+):
+    student = create_student(engine, {"name": "Ana", "groupIds": []})
+    group = create_group(engine, group_payload())
+    payload = {
+        "name": "Ana actualizada",
+        "phone": "600000777",
+        "groupIds": [group["id"]],
+    }
+
+    missing_reason = client.put(f"/api/students/{student['id']}", json=payload)
+    assert missing_reason.status_code == 422
+
+    response = client.put(
+        f"/api/students/{student['id']}",
+        json={**payload, "reason": "Corrección solicitada por el centro"},
+    )
+    assert response.status_code == 200
+    assert response.json()["name"] == "Ana actualizada"
+    with engine.connect() as connection:
+        event = (
+            connection.execute(
+                select(audit_events).where(
+                    audit_events.c.entity_type == "student",
+                    audit_events.c.entity_id == str(student["id"]),
+                )
+            )
+            .mappings()
+            .one()
+        )
+    assert event["action"] == "student_profile_corrected"
+    assert event["reason"] == "Corrección solicitada por el centro"
+    assert '"groupIds": []' in event["before_json"]
+    assert f'"groupIds": [{group["id"]}]' in event["after_json"]
+
+
+def test_group_route_requires_reason_and_audits_ordinary_edits(client, engine):
+    group = create_group(engine, group_payload())
+    payload = group_payload(name="Grupo actualizado")
+
+    missing_reason = client.put(f"/api/groups/{group['id']}", json=payload)
+    assert missing_reason.status_code == 422
+
+    response = client.put(
+        f"/api/groups/{group['id']}",
+        json={**payload, "reason": "Actualización del horario"},
+    )
+    assert response.status_code == 200
+    assert response.json()["name"] == "Grupo actualizado"
+    with engine.connect() as connection:
+        event = (
+            connection.execute(
+                select(audit_events).where(
+                    audit_events.c.entity_type == "group",
+                    audit_events.c.entity_id == str(group["id"]),
+                )
+            )
+            .mappings()
+            .one()
+        )
+    assert event["action"] == "group_corrected"
+    assert event["reason"] == "Actualización del horario"
 
 
 def test_group_validates_capacity_and_assignment_references(engine):

@@ -63,6 +63,16 @@ def register_absence(
         session = connection.execute(session_query).first()
         if not session:
             raise DomainError("No se encontró la sesión.", 404)
+        existing = connection.execute(
+            select(absences.c.id).where(
+                absences.c.student_id == student_id,
+                absences.c.session_id == session_id,
+            )
+        ).first()
+        if existing:
+            raise DomainError(
+                "Ya hay una ausencia registrada para este alumno y esta clase.", 409
+            )
         starts_at = as_local(session.starts_at)
         policy = connection.execute(
             select(
@@ -86,17 +96,6 @@ def register_absence(
         ).first()
         if not assigned:
             raise DomainError("El alumno no está asignado a esta sesión.", 409)
-        existing = connection.execute(
-            select(absences.c.id).where(
-                absences.c.student_id == student_id,
-                absences.c.session_id == session_id,
-                absences.c.status == "accepted",
-            )
-        ).first()
-        if existing:
-            raise DomainError(
-                "Ya hay una ausencia registrada para este alumno y esta clase.", 409
-            )
         if not connection.execute(
             select(students.c.id).where(
                 students.c.id == student_id, students.c.active.is_(True)

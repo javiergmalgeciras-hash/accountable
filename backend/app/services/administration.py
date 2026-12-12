@@ -229,8 +229,14 @@ def correction_records(engine: Engine, actor: Actor) -> dict:
     }
 
 
-def deactivate_student_access(engine: Engine, student_id: int) -> str | None:
+def deactivate_student_access(
+    engine: Engine, student_id: int, actor: Actor, reason: str
+) -> str | None:
+    _require_admin(actor)
+    clean_reason = clean_required(reason, "El motivo")
     with MUTATION_LOCK, engine.begin() as connection:
         auth_user_id = accounts.deactivate_account_in_connection(connection, student_id)
-        student_service.deactivate_student_in_connection(connection, student_id)
+        student_service.deactivate_student_in_connection(
+            connection, student_id, actor, clean_reason
+        )
     return auth_user_id

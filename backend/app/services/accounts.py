@@ -7,7 +7,12 @@ from sqlalchemy.engine import Connection
 
 from backend.app.db_context import Actor, authenticated_subject
 from backend.app.services.common import DomainError, now_local
+from backend.app.synthetic_auth import synthetic_auth_mode
 from backend.app.tables import application_accounts
+
+
+def _synthetic_auth_enabled() -> bool:
+    return synthetic_auth_mode() is not None
 
 
 def _supabase_settings() -> tuple[str, str, str]:
@@ -20,14 +25,17 @@ def _supabase_settings() -> tuple[str, str, str]:
 
 
 def public_auth_config() -> dict[str, str]:
-    if os.environ.get("PILATES_E2E_AUTH") == "1":
+    mode = synthetic_auth_mode()
+    if mode == "e2e":
         return {"url": "http://127.0.0.1:8001", "publishableKey": "e2e-public"}
+    if mode == "local":
+        return {"url": "http://127.0.0.1:8000", "publishableKey": "local-public"}
     base_url, publishable_key, _secret_key = _supabase_settings()
     return {"url": base_url, "publishableKey": publishable_key}
 
 
 def authenticate_token(token: str) -> dict:
-    if os.environ.get("PILATES_E2E_AUTH") == "1":
+    if _synthetic_auth_enabled():
         from backend.app.routers.e2e_auth import authenticate_test_token
 
         user = authenticate_test_token(token)
@@ -97,7 +105,7 @@ def load_actor(engine, auth_user_id: str) -> Actor | None:
 
 
 def create_auth_user(email: str, initial_password: str) -> dict:
-    if os.environ.get("PILATES_E2E_AUTH") == "1":
+    if _synthetic_auth_enabled():
         from backend.app.routers.e2e_auth import create_test_auth_user
 
         return create_test_auth_user(email, initial_password)
@@ -130,7 +138,7 @@ def create_auth_user(email: str, initial_password: str) -> dict:
 
 
 def update_auth_password(auth_user_id: str, new_password: str) -> None:
-    if os.environ.get("PILATES_E2E_AUTH") == "1":
+    if _synthetic_auth_enabled():
         from backend.app.routers.e2e_auth import update_test_auth_password
 
         update_test_auth_password(auth_user_id, new_password)
@@ -152,7 +160,7 @@ def update_auth_password(auth_user_id: str, new_password: str) -> None:
 
 
 def delete_auth_user(auth_user_id: str) -> None:
-    if os.environ.get("PILATES_E2E_AUTH") == "1":
+    if _synthetic_auth_enabled():
         from backend.app.routers.e2e_auth import delete_test_auth_user
 
         delete_test_auth_user(auth_user_id)
@@ -319,7 +327,7 @@ def deactivate_account(engine, student_id: int) -> str | None:
 def ban_auth_user(auth_user_id: str | None) -> None:
     if not auth_user_id:
         return
-    if os.environ.get("PILATES_E2E_AUTH") == "1":
+    if _synthetic_auth_enabled():
         return
     base_url, _publishable_key, secret_key = _supabase_settings()
     if not secret_key:
@@ -336,7 +344,7 @@ def ban_auth_user(auth_user_id: str | None) -> None:
 
 
 def sign_out_token(token: str) -> None:
-    if os.environ.get("PILATES_E2E_AUTH") == "1":
+    if _synthetic_auth_enabled():
         del token
         return
     base_url, publishable_key, _secret_key = _supabase_settings()

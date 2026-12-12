@@ -218,6 +218,9 @@ test('alumnos con teléfono obligatorio se buscan, se editan y rechazan teléfon
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: 'Editar' }).click();
   await page.getByLabel('Nombre', { exact: true }).fill(edited);
+  await page
+    .getByLabel('Motivo de los cambios')
+    .fill('Actualización sintética del perfil');
   await page.getByRole('button', { name: 'Guardar cambios' }).click();
   const updatedRow = page.locator('.student-item').filter({ hasText: edited });
   await expect(updatedRow).toBeVisible();
@@ -301,6 +304,9 @@ test('grupos guardan horario, recurrencia, aforo y cambios de participantes', as
   await expect(page.locator('.weekly-schedule-summary')).toContainText(
     '11:30–13:00',
   );
+  await page
+    .getByLabel('Motivo de los cambios')
+    .fill('Actualización sintética del horario');
   await page.getByRole('button', { name: 'Guardar cambios' }).click();
   const updated = page
     .locator('.group-card')
@@ -372,7 +378,7 @@ test('ausencia válida libera plaza y una solicitud con menos de 24 horas no cam
     id: number;
     startsAt: string;
     group: { name: string };
-    students: { id: number; absent: boolean }[];
+    students: { id: number; name: string; absent: boolean }[];
     occupancy: number;
   }[];
   const nearSession = nearSessions.find((session) => {
@@ -387,6 +393,11 @@ test('ausencia válida libera plaza y una solicitud con menos de 24 horas no cam
     );
   })!;
   expect(nearSession).toBeTruthy();
+  // The seed has a rejected absence for Alumna 07 in this class; choose a fresh row.
+  const nearStudent = nearSession.students.find(
+    (student) => !student.absent && student.name !== 'Alumna de prueba 07',
+  )!;
+  expect(nearStudent).toBeTruthy();
   const before = nearSession.occupancy;
   const nearDay = nearSession.startsAt.slice(0, 10);
   const gap = Math.round(
@@ -411,8 +422,9 @@ test('ausencia válida libera plaza y una solicitud con menos de 24 horas no cam
     .filter({ hasText: nearTime });
   await nearRow.locator('.session-summary').click();
   const registerButton = nearRow
-    .getByRole('button', { name: 'Registrar ausencia' })
-    .first();
+    .locator('.roster-list li')
+    .filter({ hasText: nearStudent.name })
+    .getByRole('button', { name: 'Registrar ausencia' });
   await registerButton.click();
   await page.getByRole('button', { name: 'Confirmar ausencia' }).click();
   await expect(page.getByRole('alert')).toContainText('24 horas');

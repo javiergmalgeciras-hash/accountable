@@ -489,6 +489,7 @@ export function GroupsPage() {
   >({});
   const [form, setForm] = useState<GroupInput>(newGroup());
   const [editing, setEditing] = useState<Group | null>(null);
+  const [reason, setReason] = useState('');
   const [copySourceWeekday, setCopySourceWeekday] = useState<number | null>(
     null,
   );
@@ -588,6 +589,7 @@ export function GroupsPage() {
       durationMinutes: item.durationMinutes ?? null,
     }));
     setEditing(group);
+    setReason('');
     setForm({
       name: group.name,
       level: group.level,
@@ -606,6 +608,7 @@ export function GroupsPage() {
   function reset() {
     setEditing(null);
     setForm(newGroup());
+    setReason('');
     setCopySourceWeekday(null);
   }
   function changeRecurrence(recurrence: 'Semanal' | 'Puntual') {
@@ -759,6 +762,10 @@ export function GroupsPage() {
       setError('Indica la fecha de la clase puntual.');
       return;
     }
+    if (editing && !reason.trim()) {
+      setError('Indica el motivo de los cambios para guardar la auditoría.');
+      return;
+    }
     const payload = {
       ...form,
       endDate: form.recurrence === 'Semanal' ? form.endDate : null,
@@ -769,7 +776,11 @@ export function GroupsPage() {
       capacity: Number(form.capacity),
     };
     try {
-      if (editing) await api.updateGroup(editing.id, payload);
+      if (editing)
+        await api.updateGroup(editing.id, {
+          ...payload,
+          reason: reason.trim(),
+        });
       else await api.createGroup(payload);
       setNotice(
         editing
@@ -907,6 +918,18 @@ export function GroupsPage() {
                 </label>
               ))}
             </fieldset>
+            {editing && (
+              <>
+                <label htmlFor="group-edit-reason">Motivo de los cambios</label>
+                <textarea
+                  id="group-edit-reason"
+                  required
+                  maxLength={1000}
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+              </>
+            )}
             <div className="form-actions">
               <button className="button primary" type="submit">
                 {editing ? 'Guardar cambios' : 'Crear grupo'}

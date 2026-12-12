@@ -19,3 +19,12 @@ Run this at Deploy, after the review fixes and before the merge.
 
 - Check rendered contrast in interactive states. A palette can pass at rest and fail on hover; exercise computed foreground/background colors and the keyboard focus indicator instead of relying only on token values or screenshots.
 - When Vite/esbuild startup or process cleanup is unreliable on Windows, run E2E against the production build with Vite Preview and let the runner own the API and preview process lifecycle. Confirm the child processes close after the run.
+
+## Lessons from the multi-user Deploy review
+
+- Review operator scripts using the connection they really open; restore must use the migration URL and avoid application role switching.
+- Document and exercise local login without Supabase through seeded synthetic accounts; startup must reject synthetic auth outside SQLite development, including production.
+- When historical data migration is outside approved scope, make the SQLite preflight stop before DDL and verify the prior schema version and rows remain intact.
+- Check for any existing absence for the same student and class before current notice eligibility; include revoked and rejected rows. Cover the admin repeat and the student portal after the class starts, asserting HTTP 409 and unchanged absence/entitlement history. For notice-window tests, choose a student/session with no prior absence record.
+- Treat `seed` and `empty` as related-data workflows: remove audit rows and linked accounts before deleting students, and cover reseeding. Guard the CLI before migrations and the operation functions before confirmation or writes; test PostgreSQL targets and production markers.
+- Treat ordinary profile/group edits and student deactivation as auditable changes: require a backend-derived actor and reason, capture before/after values in the same transaction, and cover the ordinary, correction, and deactivation routes.

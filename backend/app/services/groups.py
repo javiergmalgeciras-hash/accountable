@@ -431,14 +431,13 @@ def update_group(
     group_id: int,
     payload: dict,
     *,
-    audit_actor: Actor | None = None,
-    audit_reason: str | None = None,
+    audit_actor: Actor,
+    audit_reason: str,
 ) -> dict:
     student_ids = payload.get("studentIds", [])
-    if audit_actor and audit_actor.role != "administrator":
+    if audit_actor.role != "administrator" or not audit_actor.active:
         raise DomainError("Esta corrección requiere una cuenta Administradora.", 403)
-    if audit_actor and not (audit_reason or "").strip():
-        raise DomainError("Indica el motivo de la corrección.")
+    clean_reason = clean_required(audit_reason, "El motivo")
     with MUTATION_LOCK, engine.begin() as conn:
         existing = (
             conn.execute(select(groups).where(groups.c.id == group_id))
@@ -447,7 +446,7 @@ def update_group(
         )
         if not existing:
             raise DomainError("No se encontró el grupo.", 404)
-        before = _detail(conn, group_id) if audit_actor else None
+        before = _detail(conn, group_id)
         chosen = _student_ids(conn, student_ids)
         existing_schedule = conn.execute(
             select(
@@ -543,18 +542,17 @@ def update_group(
             refresh_roster(conn, session_id, chosen)
             # Roster changes can interact with preserved absences and recovery bookings.
             occupancy(engine, session_id, conn=conn)
-        if audit_actor:
-            after = _detail(conn, group_id)
-            write_event(
-                conn,
-                audit_actor,
-                action="group_corrected",
-                entity_type="group",
-                entity_id=group_id,
-                reason=audit_reason or "",
-                before=before,
-                after=after,
-            )
+        after = _detail(conn, group_id)
+        write_event(
+            conn,
+            audit_actor,
+            action="group_corrected",
+            entity_type="group",
+            entity_id=group_id,
+            reason=clean_reason,
+            before=before,
+            after=after,
+        )
     with engine.connect() as conn:
         return _detail(conn, group_id)
 

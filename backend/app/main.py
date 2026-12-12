@@ -1,4 +1,3 @@
-import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -20,10 +19,15 @@ from backend.app.routers.portal import router as portal_router
 from backend.app.routers.sessions import router as sessions_router
 from backend.app.routers.students import router as students_router
 from backend.app.services.common import DomainError
+from backend.app.synthetic_auth import (
+    synthetic_auth_mode,
+    validate_synthetic_auth_environment,
+)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    validate_synthetic_auth_environment()
     upgrade_database()
     yield
     get_engine().dispose()
@@ -35,11 +39,7 @@ app.add_middleware(
     allow_origins=[
         "http://127.0.0.1:5173",
         "http://localhost:5173",
-        *(
-            ["http://127.0.0.1:5174"]
-            if os.environ.get("PILATES_E2E_AUTH") == "1"
-            else []
-        ),
+        *(["http://127.0.0.1:5174"] if synthetic_auth_mode() == "e2e" else []),
     ],
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
@@ -94,7 +94,7 @@ for router in (
 ):
     app.include_router(router)
 
-if os.environ.get("PILATES_E2E_AUTH") == "1":
+if synthetic_auth_mode() is not None:
     app.include_router(e2e_auth_router)
 
 

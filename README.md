@@ -92,6 +92,8 @@ I'd love to see what you build! Please share it with a pull request to `communit
 
 **Day 5: Subagents and Agent Teams.** Add two subagents, a code reviewer and a UI checker. Then take one change through the six stages: sign-in and a shared database on Supabase, search, and a user menu, ending with the app live on Render. I build it with an agent team on camera, as a demo. Every prompt is in [course/instructions/week1day5.md](course/instructions/week1day5.md). My build: `git checkout week1day5-end` and `npm run dev`, which runs it on your computer with sample data and no Supabase. To run it against Supabase or deploy it, first set up your own Supabase project and write your `.env`, as the Day 5 instructions show.
 
+For this Pilates application, run `npm run seed` and confirm with `yes`, then start `npm run dev`. Local sign-in uses synthetic accounts: `admin@example.test` / `admin-test-password` and `student@example.test` / `student-test-password`. These accounts and credentials work only with the SQLite development mode; `npm start` continues to use Supabase. `npm run seed` and `npm run empty` refuse PostgreSQL and production environments.
+
 #### Run the shared app locally
 
 Before starting, create the repository-root `.env` with `DATABASE_URL`, `MIGRATION_DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY`, using your own Supabase settings. Follow the [Week 1 Day 5 instructions](course/instructions/week1day5.md) and [technical configuration](docs/specs/tecnico.md); see also the [administrator bootstrap](docs/runbooks/supabase-bootstrap-admin.md) and [restore runbook](docs/runbooks/supabase-restore.md). Keep this file private and never commit it. Then start the production-mode app from the repository root:

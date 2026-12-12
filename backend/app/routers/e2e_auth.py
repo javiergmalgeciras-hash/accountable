@@ -1,9 +1,9 @@
-import os
 import uuid
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from backend.app.services.common import DomainError
+from backend.app.synthetic_auth import synthetic_auth_mode
 
 router = APIRouter(prefix="/auth/v1", tags=["e2e-auth"])
 
@@ -33,7 +33,7 @@ _REFRESH_USERS: dict[str, str] = {}
 
 
 def _require_e2e_mode() -> None:
-    if os.environ.get("PILATES_E2E_AUTH") != "1":
+    if synthetic_auth_mode() is None:
         raise HTTPException(status_code=404, detail="Not found")
 
 

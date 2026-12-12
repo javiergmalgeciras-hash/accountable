@@ -265,7 +265,14 @@ def test_student_deactivation_commits_account_and_history_before_auth_ban(
     banned = []
     monkeypatch.setattr(accounts, "ban_auth_user", banned.append)
 
-    response = client.delete(f"/api/students/{student['id']}")
+    missing_reason = client.delete(f"/api/students/{student['id']}")
+    assert missing_reason.status_code == 422
+
+    response = client.request(
+        "DELETE",
+        f"/api/students/{student['id']}",
+        json={"reason": "Baja solicitada por el centro"},
+    )
 
     assert response.status_code == 204
     assert banned == [auth_id]
@@ -275,4 +282,9 @@ def test_student_deactivation_commits_account_and_history_before_auth_ban(
                 application_accounts.c.student_id == student["id"]
             )
         ).scalar_one()
+        audit = connection.execute(select(audit_events)).mappings().one()
     assert active is False
+    assert audit["action"] == "student_deactivated"
+    assert audit["reason"] == "Baja solicitada por el centro"
+    assert '"active": true' in audit["before_json"]
+    assert '"active": false' in audit["after_json"]

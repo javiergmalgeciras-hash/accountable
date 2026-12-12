@@ -26,8 +26,13 @@ describe('cliente de la API', () => {
       phone: '+34612345678',
       groupIds: [3],
     });
-    await api.updateStudent(4, { name: 'Ana', phone: '600', groupIds: [] });
-    await api.deactivateStudent(4);
+    await api.updateStudent(4, {
+      name: 'Ana',
+      phone: '600',
+      groupIds: [],
+      reason: 'Actualización',
+    });
+    await api.deactivateStudent(4, { reason: 'Baja solicitada' });
     await api.groups();
     await api.groups('inicial');
     await api.adminSearch('Ana & Reformer');
@@ -55,6 +60,7 @@ describe('cliente de la API', () => {
       recurrence: 'Semanal',
       capacity: 8,
       studentIds: [],
+      reason: 'Horario actualizado',
     });
     await api.sessions('2026-11-18');
     await api.sessions('2026-11-18', '2026-11-24', 5);
@@ -99,6 +105,15 @@ describe('cliente de la API', () => {
         name: 'Ana',
         phone: '+34612345678',
         groupIds: [3],
+      }),
+    });
+    expect(fetchMock.mock.calls[3]?.[1]).toMatchObject({
+      method: 'PUT',
+      body: JSON.stringify({
+        name: 'Ana',
+        phone: '600',
+        groupIds: [],
+        reason: 'Actualización',
       }),
     });
     expect(fetchMock.mock.calls[9]?.[1]).toMatchObject({
@@ -170,6 +185,8 @@ describe('cliente de la API', () => {
       .mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(api.deactivateStudent(9)).resolves.toBeUndefined();
+    await expect(
+      api.deactivateStudent(9, { reason: 'Baja solicitada' }),
+    ).resolves.toBeUndefined();
   });
 });

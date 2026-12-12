@@ -5,7 +5,8 @@ from sqlalchemy.engine import Engine
 
 from backend.app.auth import require_administrator
 from backend.app.database import get_engine
-from backend.app.schemas import GroupWrite
+from backend.app.db_context import Actor
+from backend.app.schemas import GroupUpdateWrite, GroupWrite
 from backend.app.services import groups
 
 router = APIRouter(
@@ -14,6 +15,7 @@ router = APIRouter(
     dependencies=[Depends(require_administrator)],
 )
 EngineDependency = Annotated[Engine, Depends(get_engine)]
+Administrator = Annotated[Actor, Depends(require_administrator)]
 
 
 @router.get("")
@@ -29,5 +31,16 @@ def create_group(payload: GroupWrite, engine: EngineDependency) -> dict:
 
 
 @router.put("/{group_id}")
-def update_group(group_id: int, payload: GroupWrite, engine: EngineDependency) -> dict:
-    return groups.update_group(engine, group_id, payload.model_dump(by_alias=True))
+def update_group(
+    group_id: int,
+    payload: GroupUpdateWrite,
+    engine: EngineDependency,
+    actor: Administrator,
+) -> dict:
+    return groups.update_group(
+        engine,
+        group_id,
+        payload.model_dump(by_alias=True, exclude={"reason"}),
+        audit_actor=actor,
+        audit_reason=payload.reason,
+    )

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
@@ -11,7 +12,7 @@ import pytest
 from sqlalchemy import create_engine, func, insert, select, text, update
 from sqlalchemy.exc import DBAPIError
 
-from backend.app.database import make_engine, upgrade_database
+from backend.app.database import make_engine, make_migration_engine, upgrade_database
 from backend.app.db_context import Actor, authenticated_subject
 from backend.app.seed import seed_data
 from backend.app.services import administration, bookings, exports
@@ -27,6 +28,7 @@ from backend.app.tables import (
     sessions,
     students,
 )
+from scripts import restore_business_backup as restore_cli
 
 if TYPE_CHECKING:
     from backend.tests.postgres_support import PostgresHarness
@@ -745,7 +747,7 @@ def test_postgres_admin_profile_correction_preserves_private_account_link(
 
 
 def test_postgres_restore_preserves_business_ids_relations_and_audit(
-    postgres_migrated: PostgresHarness, tmp_path, fixed_clock
+    postgres_migrated: PostgresHarness, tmp_path, fixed_clock, monkeypatch
 ) -> None:
     harness = postgres_migrated
     source_url = f"sqlite:///{(tmp_path / 'business-source.sqlite').as_posix()}"
@@ -784,9 +786,14 @@ def test_postgres_restore_preserves_business_ids_relations_and_audit(
         source_engine.dispose()
 
     payload = json.loads(content)
-    destination_engine = create_engine(harness.migration_url)
+    backup_path = tmp_path / "business-backup.json"
+    backup_path.write_text(content, encoding="utf-8")
+    monkeypatch.setenv("MIGRATION_DATABASE_URL", harness.migration_url)
+    monkeypatch.setattr(sys, "argv", ["restore_business_backup.py", str(backup_path)])
+    assert restore_cli.main() == 0
+
+    destination_engine = make_migration_engine()
     try:
-        exports.restore_business_backup(destination_engine, payload)
         with destination_engine.connect() as connection:
             restored_student_ids = (
                 connection.execute(select(students.c.id).order_by(students.c.id))

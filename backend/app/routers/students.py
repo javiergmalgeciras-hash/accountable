@@ -6,7 +6,13 @@ from sqlalchemy.engine import Engine
 
 from backend.app.auth import require_administrator
 from backend.app.database import get_engine
-from backend.app.schemas import StudentAccountWrite, StudentWrite
+from backend.app.db_context import Actor
+from backend.app.schemas import (
+    StudentAccountWrite,
+    StudentDeactivationWrite,
+    StudentUpdateWrite,
+    StudentWrite,
+)
 from backend.app.services import accounts, administration, sessions, students
 
 router = APIRouter(
@@ -15,6 +21,7 @@ router = APIRouter(
     dependencies=[Depends(require_administrator)],
 )
 EngineDependency = Annotated[Engine, Depends(get_engine)]
+Administrator = Annotated[Actor, Depends(require_administrator)]
 
 
 @router.get("")
@@ -39,18 +46,30 @@ def get_student(student_id: int, engine: EngineDependency) -> dict:
 
 @router.put("/{student_id}")
 def update_student(
-    student_id: int, payload: StudentWrite, engine: EngineDependency
+    student_id: int,
+    payload: StudentUpdateWrite,
+    engine: EngineDependency,
+    actor: Administrator,
 ) -> dict:
     return students.update_student(
         engine,
         student_id,
         {"name": payload.name, "phone": payload.phone, "groupIds": payload.group_ids},
+        actor,
+        payload.reason,
     )
 
 
 @router.delete("/{student_id}", status_code=204)
-def deactivate_student(student_id: int, engine: EngineDependency) -> None:
-    auth_user_id = administration.deactivate_student_access(engine, student_id)
+def deactivate_student(
+    student_id: int,
+    payload: StudentDeactivationWrite,
+    engine: EngineDependency,
+    actor: Administrator,
+) -> None:
+    auth_user_id = administration.deactivate_student_access(
+        engine, student_id, actor, payload.reason
+    )
     accounts.ban_auth_user(auth_user_id)
 
 

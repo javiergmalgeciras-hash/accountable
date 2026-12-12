@@ -28,12 +28,15 @@ La administradora configura una política global de recuperaciones:
 
 ### Correcciones administrativas
 
+- La baja de un alumno también exige motivo y registra actor, hora del servidor y estado anterior/nuevo del alumno y sus asignaciones dentro de la transacción que desactiva la cuenta y conserva el historial.
+
 - La administradora puede corregir nombre/teléfono del alumno y datos de grupos conservando sus identificadores y referencias. Los cambios de horarios no reescriben clases históricas, manuales o vinculadas a reservas.
 - Una ausencia aceptada con un derecho sin usar (disponible o vencido) y sin reserva de recuperación se puede revocar. En una operación atómica, la ausencia pasa de aceptada a revocada, el derecho de disponible o vencido a revocado y se restaura la plaza de la clase original. Si restaurarla supera el aforo, la corrección completa se rechaza. No se elimina la fila ni su historial.
 - Si la corrección incluye registrar la ausencia correcta, esta se valida con el flujo normal y la política aplicable en ese registro; solo una ausencia elegible crea un derecho. Si el reemplazo incluido no es elegible, se rechaza toda la operación combinada; la corrección separada de revocación sigue disponible si cumple sus propias reglas. No se permite backdating, transferencia ni creación manual de derechos. Una ausencia con derecho consumido o reserva asociada no se puede revocar. El derecho vencido pero no usado se puede revocar, sin reactivarlo.
 - La administradora puede corregir una reserva de recuperación confirmada y futura cambiando solo su sesión de destino por otra futura elegible del mismo tipo, dentro del período original, posterior al fin de la clase original si es la misma fecha, y con plaza disponible. La reserva conserva ID y estado (confirmada → confirmada); el derecho permanece consumido. En una transacción, la plaza anterior se libera y la nueva se ocupa. No se cambia el alumno, la ausencia de origen ni el derecho; no se puede modificar un derecho consumido ni una reserva cuya sesión haya empezado o terminado. La alumna no puede cancelar reservas confirmadas.
 - Las correcciones de perfil conservan identificadores, vínculo de cuenta y referencias históricas. Las de grupo preservan sus identificadores y sesiones pasadas, manuales o vinculadas; un aforo no puede quedar bajo la ocupación existente. Ninguna corrección desplaza participantes para forzar capacidad.
 - Cada corrección registra actor obtenido del backend, fecha y hora generadas por el servidor, motivo obligatorio y valores anteriores/nuevos. El cambio de negocio, efectos en plazas/derechos y auditoría append-only son atómicos; ante conflicto no se aplica ninguno. Las correcciones conservan identificadores e historial.
+- Las ediciones habituales de perfil de alumno —incluidas sus asignaciones— y de grupo usan la misma auditoría atómica: el backend obtiene el actor, exige el motivo y guarda los valores anteriores y nuevos en el mismo cambio. Ninguna ruta de edición puede omitir el evento.
 
 ### Copias de seguridad y exportación
 

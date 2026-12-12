@@ -1,8 +1,12 @@
+from datetime import datetime
+
 from sqlalchemy import delete, insert, select, text, update
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
 
+from backend.app.db_context import Actor
 from backend.app.phones import normalize_phone
+from backend.app.services.audit import write_event
 from backend.app.services.common import (
     MUTATION_LOCK,
     DomainError,
@@ -235,15 +239,35 @@ def get_student(engine, student_id: int) -> dict:
         }
 
 
-def update_student(engine, student_id: int, payload: dict) -> dict:
+def update_student(
+    engine, student_id: int, payload: dict, actor: Actor, reason: str
+) -> dict:
+    if actor.role != "administrator" or not actor.active:
+        raise DomainError("Esta corrección requiere una cuenta Administradora.", 403)
+    clean_reason = clean_required(reason, "El motivo")
     name = clean_required(payload["name"], "El nombre")
     normalized = normalize_name(name)
     with MUTATION_LOCK, engine.begin() as conn:
-        existing = conn.execute(
-            select(students.c.id, students.c.phone).where(students.c.id == student_id)
-        ).first()
+        existing = (
+            conn.execute(
+                select(students.c.id, students.c.name, students.c.phone).where(
+                    students.c.id == student_id
+                )
+            )
+            .mappings()
+            .first()
+        )
         if not existing:
             raise DomainError("No se encontró el alumno.", 404)
+        before_groups = sorted(
+            conn.execute(
+                select(group_students.c.group_id).where(
+                    group_students.c.student_id == student_id
+                )
+            )
+            .scalars()
+            .all()
+        )
         phone = (
             normalize_phone(payload["phone"])
             if payload.get("phone") is not None
@@ -258,14 +282,102 @@ def update_student(engine, student_id: int, payload: dict) -> dict:
         except IntegrityError as exc:
             raise DomainError("Ya existe un alumno con ese teléfono.", 409) from exc
         _set_groups(conn, student_id, payload.get("groupIds", []))
+        after_groups = sorted(
+            conn.execute(
+                select(group_students.c.group_id).where(
+                    group_students.c.student_id == student_id
+                )
+            )
+            .scalars()
+            .all()
+        )
+        write_event(
+            conn,
+            actor,
+            action="student_profile_corrected",
+            entity_type="student",
+            entity_id=student_id,
+            reason=clean_reason,
+            before={
+                "id": student_id,
+                "name": existing.name,
+                "phone": existing.phone,
+                "groupIds": before_groups,
+            },
+            after={
+                "id": student_id,
+                "name": name,
+                "phone": phone,
+                "groupIds": after_groups,
+            },
+        )
     return get_student(engine, student_id)
 
 
-def deactivate_student_in_connection(conn: Connection, student_id: int) -> dict:
+def _student_deactivation_snapshot(
+    conn: Connection, student_id: int, current_time: datetime
+) -> dict:
+    row = (
+        conn.execute(
+            select(
+                students.c.id,
+                students.c.name,
+                students.c.phone,
+                students.c.active,
+            ).where(students.c.id == student_id)
+        )
+        .mappings()
+        .first()
+    )
+    if not row:
+        raise DomainError("No se encontró el alumno.", 404)
+    group_ids = sorted(
+        conn.execute(
+            select(group_students.c.group_id).where(
+                group_students.c.student_id == student_id
+            )
+        )
+        .scalars()
+        .all()
+    )
+    upcoming_session_ids = sorted(
+        conn.execute(
+            select(session_students.c.session_id)
+            .select_from(
+                session_students.join(
+                    sessions, sessions.c.id == session_students.c.session_id
+                )
+            )
+            .where(
+                session_students.c.student_id == student_id,
+                sessions.c.starts_at > current_time,
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return {
+        "id": row.id,
+        "name": row.name,
+        "phone": row.phone,
+        "active": row.active,
+        "groupIds": group_ids,
+        "upcomingSessionIds": upcoming_session_ids,
+    }
+
+
+def deactivate_student_in_connection(
+    conn: Connection, student_id: int, actor: Actor, reason: str
+) -> dict:
+    if actor.role != "administrator" or not actor.active:
+        raise DomainError("Esta acción requiere una cuenta Administradora.", 403)
+    clean_reason = clean_required(reason, "El motivo")
     if not conn.execute(
         select(students.c.id).where(students.c.id == student_id)
     ).first():
         raise DomainError("No se encontró el alumno.", 404)
+    current_time = now_local()
+    before = _student_deactivation_snapshot(conn, student_id, current_time)
     conn.execute(
         update(students).where(students.c.id == student_id).values(active=False)
     )
@@ -274,7 +386,7 @@ def deactivate_student_in_connection(conn: Connection, student_id: int) -> dict:
     )
     # Upcoming sessions lose the assignment; completed session records stay intact.
     upcoming = (
-        conn.execute(select(sessions.c.id).where(sessions.c.starts_at > now_local()))
+        conn.execute(select(sessions.c.id).where(sessions.c.starts_at > current_time))
         .scalars()
         .all()
     )
@@ -293,10 +405,22 @@ def deactivate_student_in_connection(conn: Connection, student_id: int) -> dict:
                     session_students.c.student_id == student_id,
                 )
             )
+    after = _student_deactivation_snapshot(conn, student_id, current_time)
+    write_event(
+        conn,
+        actor,
+        action="student_deactivated",
+        entity_type="student",
+        entity_id=student_id,
+        reason=clean_reason,
+        before=before,
+        after=after,
+    )
     return {"id": student_id, "active": False}
 
 
-def deactivate_student(engine, student_id: int) -> dict:
-    with MUTATION_LOCK, engine.begin() as conn:
-        result = deactivate_student_in_connection(conn, student_id)
-    return result
+def deactivate_student(engine, student_id: int, actor: Actor, reason: str) -> dict:
+    from backend.app.services.administration import deactivate_student_access
+
+    deactivate_student_access(engine, student_id, actor, reason)
+    return {"id": student_id, "active": False}

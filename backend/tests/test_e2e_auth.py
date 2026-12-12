@@ -3,8 +3,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from backend.app.routers.e2e_auth import _TEST_USERS, router
+from backend.app.seed import seed_data
 from backend.app.services import accounts
 from backend.app.services.common import DomainError
+from backend.app.synthetic_auth import validate_synthetic_auth_environment
 
 auth_test_app = FastAPI()
 auth_test_app.include_router(router)
@@ -12,7 +14,12 @@ auth_test_app.include_router(router)
 
 @pytest.fixture
 def test_auth_client(monkeypatch):
+    monkeypatch.delenv("PILATES_LOCAL_AUTH", raising=False)
     monkeypatch.setenv("PILATES_E2E_AUTH", "1")
+    monkeypatch.delenv("PILATES_ENV", raising=False)
+    monkeypatch.delenv("RENDER", raising=False)
+    monkeypatch.delenv("RENDER_SERVICE_ID", raising=False)
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///:memory:")
     with TestClient(auth_test_app) as client:
         yield client
 
@@ -114,3 +121,74 @@ def test_e2e_auth_endpoint_is_unavailable_outside_test_mode(
         json={"email": "admin@example.test", "password": "admin-test-password"},
     )
     assert response.status_code == 404
+
+
+def test_local_auth_mode_uses_only_synthetic_auth_values(
+    test_auth_client, monkeypatch, engine, fixed_clock
+):
+    monkeypatch.delenv("PILATES_E2E_AUTH")
+    monkeypatch.setenv("PILATES_LOCAL_AUTH", "1")
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///:memory:")
+
+    assert accounts.public_auth_config() == {
+        "url": "http://127.0.0.1:8000",
+        "publishableKey": "local-public",
+    }
+    assert accounts.authenticate_token("e2e-admin-token") == {
+        "auth_user_id": "00000000-0000-4000-8000-000000000101",
+        "email": "admin@example.test",
+    }
+    seed_data(engine, fixed_clock, seed_accounts=True)
+    actor = accounts.load_actor(engine, "00000000-0000-4000-8000-000000000101")
+    assert actor is not None
+    assert actor.role == "administrator"
+    assert actor.email == "admin@example.test"
+    response = test_auth_client.post(
+        "/auth/v1/token?grant_type=password",
+        json={"email": "admin@example.test", "password": "admin-test-password"},
+    )
+    assert response.status_code == 200
+    assert response.json()["access_token"] == "e2e-admin-token"
+
+
+def test_synthetic_auth_is_unavailable_in_production(test_auth_client, monkeypatch):
+    monkeypatch.delenv("PILATES_E2E_AUTH")
+    monkeypatch.setenv("PILATES_LOCAL_AUTH", "1")
+    monkeypatch.setenv("PILATES_ENV", "production")
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///:memory:")
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_PUBLISHABLE_KEY", raising=False)
+
+    response = test_auth_client.post(
+        "/auth/v1/token?grant_type=password",
+        json={"email": "admin@example.test", "password": "admin-test-password"},
+    )
+
+    assert response.status_code == 404
+    with pytest.raises(DomainError, match="no está configurada"):
+        accounts.public_auth_config()
+
+
+@pytest.mark.parametrize(
+    ("database_url", "production_marker", "production_value"),
+    [
+        ("postgresql+psycopg://app@localhost/pilates", None, None),
+        ("sqlite:///:memory:", "PILATES_ENV", "production"),
+        ("sqlite:///:memory:", "RENDER", "true"),
+        ("sqlite:///:memory:", "RENDER_SERVICE_ID", "srv-test"),
+    ],
+)
+def test_synthetic_auth_configuration_fails_closed(
+    monkeypatch, database_url, production_marker, production_value
+):
+    monkeypatch.setenv("PILATES_LOCAL_AUTH", "1")
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    monkeypatch.delenv("PILATES_E2E_AUTH", raising=False)
+    monkeypatch.delenv("PILATES_ENV", raising=False)
+    monkeypatch.delenv("RENDER", raising=False)
+    monkeypatch.delenv("RENDER_SERVICE_ID", raising=False)
+    if production_marker:
+        monkeypatch.setenv(production_marker, production_value)
+
+    with pytest.raises(RuntimeError, match="autenticación sintética"):
+        validate_synthetic_auth_environment()

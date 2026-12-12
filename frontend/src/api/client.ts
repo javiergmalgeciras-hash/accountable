@@ -44,10 +44,10 @@ export const api = {
     request<Student>('/students', json('POST', body)),
   updateStudent: (
     id: number,
-    body: { name: string; phone: string; groupIds: number[] },
+    body: { name: string; phone: string; groupIds: number[]; reason: string },
   ) => request<Student>(`/students/${id}`, json('PUT', body)),
-  deactivateStudent: (id: number) =>
-    request<void>(`/students/${id}`, { method: 'DELETE' }),
+  deactivateStudent: (id: number, body: { reason: string }) =>
+    request<void>(`/students/${id}`, json('DELETE', body)),
   groups: (q = '') =>
     request<Group[]>(`/groups${q ? `?q=${encodeURIComponent(q)}` : ''}`),
   adminSearch: (q: string) =>
@@ -83,7 +83,7 @@ export const api = {
     ),
   createGroup: (body: GroupInput) =>
     request<Group>('/groups', json('POST', body)),
-  updateGroup: (id: number, body: GroupInput) =>
+  updateGroup: (id: number, body: GroupInput & { reason: string }) =>
     request<Group>(`/groups/${id}`, json('PUT', body)),
   sessions: (start: string, end = start, groupId?: number) =>
     request<PilatesSession[]>(

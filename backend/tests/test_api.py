@@ -1,8 +1,11 @@
 from datetime import datetime, timedelta
 
+from sqlalchemy import select
+
 from backend.app.seed import seed_data
 from backend.app.services.common import as_local
 from backend.app.services.sessions import get_session
+from backend.app.tables import absences
 
 
 def test_health_and_local_json_api(client):
@@ -117,7 +120,19 @@ def test_api_rejects_absence_outside_notice_window(client, engine, fixed_clock):
         < as_local(datetime.fromisoformat(item["startsAt"])) - now
         < timedelta(hours=24)
     )
-    student_id = near["students"][0]["id"]
+    with engine.connect() as connection:
+        previously_notified = set(
+            connection.execute(
+                select(absences.c.student_id).where(absences.c.session_id == near["id"])
+            )
+            .scalars()
+            .all()
+        )
+    student_id = next(
+        student["id"]
+        for student in near["students"]
+        if student["id"] not in previously_notified
+    )
     before = near["occupancy"]
     response = client.post(
         "/api/absences", json={"studentId": student_id, "sessionId": near["id"]}

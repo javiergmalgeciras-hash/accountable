@@ -24,11 +24,18 @@ def main() -> int:
 
     issues = check_local_sqlite(path)
     if not issues:
-        print("Preflight correcto: los teléfonos existentes cumplen E.164 y unicidad.")
+        print("Preflight correcto: no se encontraron datos incompatibles.")
         return 0
 
     for issue in issues:
-        print(f"Alumno {issue['studentId']}: {issue['kind']}")
+        if "studentId" in issue:
+            print(f"Alumno {issue['studentId']}: {issue['kind']}")
+        else:
+            print(
+                "Historial anterior a multi-user incompatible: "
+                f"{issue['acceptedAbsences']} ausencias aceptadas, "
+                f"{issue['recoveries']} reservas"
+            )
     print(
         "La migración se detendrá antes de DDL. Completa o corrige los datos "
         "desde la fuente del centro y vuelve a ejecutar el preflight."

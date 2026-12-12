@@ -19,6 +19,8 @@
 
 ## 5. Flujos principales
 
+La baja exige un motivo y registra actor, hora del servidor y valores anteriores y nuevos del alumno y sus asignaciones en la misma transacción que desactiva la cuenta y conserva el historial.
+
 ### Alumnos
 
 La administradora busca por nombre o teléfono, crea el registro con nombre completo y teléfono, y lo asigna a grupos. También crea la cuenta autenticada del alumno según el flujo de [usuarios y acceso](usuarios-y-acceso.md). Puede editar sus datos o darlo de baja; al hacerlo, se desactiva su acceso y las referencias históricas conservan el mismo identificador interno.

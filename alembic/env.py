@@ -1,8 +1,10 @@
 from logging.config import fileConfig
+from pathlib import Path
 
 from sqlalchemy import engine_from_config, pool
 
 from alembic import context
+from backend.app.preflight import check_local_sqlite
 from backend.app.tables import metadata
 
 config = context.config
@@ -64,6 +66,14 @@ def run_migrations_online() -> None:
         if sqlite:
             connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
             connection.commit()
+            database_path = connection.exec_driver_sql(
+                "PRAGMA database_list"
+            ).one()[2]
+            if database_path and check_local_sqlite(Path(database_path)):
+                raise RuntimeError(
+                    "La migración SQLite se detuvo antes de DDL por datos "
+                    "incompatibles. Ejecuta scripts/preflight_local_sqlite.py."
+                )
         context.configure(
             connection=connection,
             target_metadata=target_metadata,

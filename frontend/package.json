@@ -7,7 +7,7 @@
     "dev": "vite --configLoader runner",
     "build": "tsc --noEmit && vite build --configLoader runner",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --coverage --configLoader runner"
+    "test": "node ../scripts/run-vitest.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

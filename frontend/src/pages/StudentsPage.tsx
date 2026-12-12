@@ -8,7 +8,12 @@ import {
 import type { Group, Student } from '../types';
 
 type Props = { search: string };
-const emptyForm = { name: '', phone: '', groupIds: [] as number[] };
+const emptyForm = {
+  name: '',
+  phone: '',
+  groupIds: [] as number[],
+  reason: '',
+};
 
 type StudentAccountDialogProps = {
   student: Student;
@@ -183,6 +188,7 @@ export function StudentsPage({ search }: Props) {
       name: student.name,
       phone: student.phone ?? '',
       groupIds: [...student.groupIds],
+      reason: '',
     });
     setNotice('');
   }
@@ -205,13 +211,21 @@ export function StudentsPage({ search }: Props) {
       setError('El teléfono del alumno es obligatorio.');
       return;
     }
+    if (editing && !form.reason.trim()) {
+      setError('Indica el motivo de los cambios para guardar la auditoría.');
+      return;
+    }
     try {
       const payload = {
         name: form.name.trim().replace(/\s+/g, ' '),
         phone: normalizeOptionalPhone(form.phone),
         groupIds: form.groupIds,
       };
-      if (editing) await api.updateStudent(editing.id, payload);
+      if (editing)
+        await api.updateStudent(editing.id, {
+          ...payload,
+          reason: form.reason.trim(),
+        });
       else await api.createStudent(payload);
       setNotice(
         editing ? 'Se guardaron los cambios del alumno.' : 'Se creó el alumno.',
@@ -234,8 +248,17 @@ export function StudentsPage({ search }: Props) {
       )
     )
       return;
+    setError('');
+    const reason = window.prompt(
+      `Indica el motivo para dar de baja a ${student.name}.`,
+    );
+    if (reason === null) return;
+    if (!reason.trim()) {
+      setError('Indica el motivo de la baja para guardar la auditoría.');
+      return;
+    }
     try {
-      await api.deactivateStudent(student.id);
+      await api.deactivateStudent(student.id, { reason: reason.trim() });
       setNotice(`Se dio de baja a ${student.name}.`);
       await load();
     } catch (cause) {
@@ -413,6 +436,22 @@ export function StudentsPage({ search }: Props) {
                 <p className="muted">Crea un grupo para poder asignarlo.</p>
               )}
             </fieldset>
+            {editing && (
+              <>
+                <label htmlFor="student-edit-reason">
+                  Motivo de los cambios
+                </label>
+                <textarea
+                  id="student-edit-reason"
+                  required
+                  maxLength={1000}
+                  value={form.reason}
+                  onChange={(event) =>
+                    setForm({ ...form, reason: event.target.value })
+                  }
+                />
+              </>
+            )}
             <div className="form-actions">
               <button className="button primary" type="submit">
                 {editing ? 'Guardar cambios' : 'Crear alumno'}

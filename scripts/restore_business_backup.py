@@ -3,12 +3,12 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import sys
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from backend.app.database import make_engine, upgrade_database
+from backend.app.database import make_migration_engine, upgrade_database
 from backend.app.services.common import DomainError
 from backend.app.services.exports import restore_business_backup
 
@@ -23,7 +23,7 @@ def main() -> int:
     try:
         payload = json.loads(arguments.backup.read_text(encoding="utf-8"))
         upgrade_database(migration_url)
-        engine = make_engine(migration_url)
+        engine = make_migration_engine()
         try:
             restore_business_backup(engine, payload)
         finally:
