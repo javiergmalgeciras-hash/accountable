@@ -787,7 +787,7 @@ def test_postgres_restore_preserves_business_ids_relations_and_audit(
 
     payload = json.loads(content)
     backup_path = tmp_path / "business-backup.json"
-    backup_path.write_text(content, encoding="utf-8")
+    backup_path.write_bytes(content)
     monkeypatch.setenv("MIGRATION_DATABASE_URL", harness.migration_url)
     monkeypatch.setattr(sys, "argv", ["restore_business_backup.py", str(backup_path)])
     assert restore_cli.main() == 0
